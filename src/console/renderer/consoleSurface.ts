@@ -127,6 +127,19 @@ export const createConsoleSurface = function(
             focusRequestInput: function() {
                 requestInput?.focus?.();
             },
+            readClipboardText: options.readClipboardText,
+            pasteIntoCommandInput: function(text): void {
+                if (
+                    !commandInput
+                    || options.session.getSessionPhase() !== "ready"
+                    || options.session.isRuntimeBusy()
+                ) {
+                    return;
+                }
+
+                commandInput.focus();
+                commandInput.insertText(text);
+            },
             writeClipboardText: options.writeClipboardText
         });
         flow.mount(elementById(options.document, "consoleTerminal"));

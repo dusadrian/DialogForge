@@ -28,6 +28,8 @@ export const createConsoleFlowView = (deps: {
   focusRequestInput?: () => void;
   onResize?: () => void;
   writeClipboardText?: (text: string) => Promise<void> | void;
+  readClipboardText?: () => Promise<string> | string;
+  pasteIntoCommandInput: (text: string) => void;
 }) => {
   let root: HTMLDivElement | null = null;
   let viewport: HTMLDivElement | null = null;
@@ -70,17 +72,6 @@ export const createConsoleFlowView = (deps: {
   const hideContextMenu = () => {
     if (contextMenu) contextMenu.hidden = true;
     contextCopyText = '';
-  };
-
-  const handleDocumentKeyDown = (event: KeyboardEvent) => {
-    if (!(event.metaKey || event.ctrlKey) || event.shiftKey || event.altKey) return;
-    if (String(event.key || '').toLowerCase() !== 'c') return;
-    const selectedText = selectedTranscriptText();
-    if (!selectedText) return;
-
-    event.preventDefault();
-    event.stopPropagation();
-    void Promise.resolve(deps.writeClipboardText?.(selectedText));
   };
 
   const handleDocumentPointerDown = (event: MouseEvent) => {
@@ -221,6 +212,72 @@ export const createConsoleFlowView = (deps: {
     return itemsHost.contains(node);
   };
 
+    const canPasteFromTranscript = function(target: EventTarget | null): boolean {
+        return !deps.consoleService.getActiveRequest?.()
+            && (shouldRedirectFocusFromTarget(target)
+                || (target === document.body && Boolean(selectedTranscriptText())));
+    };
+
+    const handleDocumentKeyDown = async function(event: KeyboardEvent): Promise<void> {
+        if (!(event.metaKey || event.ctrlKey) || event.shiftKey || event.altKey) {
+            return;
+        }
+
+        const key = event.key.toLowerCase();
+
+        if (key === "c") {
+            const text = selectedTranscriptText();
+
+            if (text) {
+                event.preventDefault();
+                event.stopPropagation();
+                void Promise.resolve(deps.writeClipboardText?.(text));
+            }
+            return;
+        }
+
+        if (
+            key !== "v"
+            || !deps.readClipboardText
+            || !canPasteFromTranscript(event.target)
+        ) {
+            return;
+        }
+
+        event.preventDefault();
+        event.stopPropagation();
+
+        const focusedElement = document.activeElement;
+
+        try {
+            const text = await deps.readClipboardText();
+
+            if (
+                text
+                && document.activeElement === focusedElement
+                && canPasteFromTranscript(event.target)
+            ) {
+                deps.pasteIntoCommandInput(text);
+            }
+        }
+        catch {}
+    };
+
+    const handleDocumentPaste = function(event: ClipboardEvent): void {
+        if (event.defaultPrevented || !canPasteFromTranscript(event.target)) {
+            return;
+        }
+
+        const text = event.clipboardData?.getData("text/plain");
+
+        if (!text) {
+            return;
+        }
+
+        event.preventDefault();
+        deps.pasteIntoCommandInput(text);
+    };
+
   const mount = (container: HTMLElement) => {
     if (root) return;
 
@@ -331,6 +388,7 @@ export const createConsoleFlowView = (deps: {
     root.appendChild(contextMenu);
     container.appendChild(root);
     document.addEventListener('keydown', handleDocumentKeyDown, true);
+    document.addEventListener('paste', handleDocumentPaste);
     document.addEventListener('mousedown', handleDocumentPointerDown, true);
 
     if (typeof ResizeObserver !== 'undefined') {
@@ -351,6 +409,7 @@ export const createConsoleFlowView = (deps: {
 
   const dispose = () => {
     document.removeEventListener('keydown', handleDocumentKeyDown, true);
+    document.removeEventListener('paste', handleDocumentPaste);
     document.removeEventListener('mousedown', handleDocumentPointerDown, true);
     try { unsubscribeModel?.(); } catch {}
     unsubscribeModel = null;
