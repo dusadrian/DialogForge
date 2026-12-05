@@ -51,8 +51,15 @@ Intel silicon; passing under Rosetta did not establish Intel compatibility.
 Candidate run `39848814830` built upstream tag `v1.1.0` and passed its Intel
 probe. Its SHA256 is pinned in `scripts/nativeIrohBinding.js`. The exact binary was promoted
 without rebuilding to the `iroh-bindings-1.1.0` dependency prerelease. Clean
-Intel builds download that durable release asset and verify the pinned digest.
-The transport matrix uses the same pinned release asset as product builds.
+The prerelease remains available to local Intel builds and jobs that select the
+legacy download path. The DialogR Intel workflows and the transport matrix
+instead run `node scripts/build-intel-iroh.js` on a genuine Intel runner. The
+script checks out a pinned upstream commit, uses the pinned Rust toolchain
+and Cargo lockfile, and probes the compiled binding before staging it. With
+`DIALOGFORGE_INTEL_IROH_SOURCE_BUILD=1`, packaging requires the build receipt and
+will fail if the binary is missing or its SHA256 differs. The installer check
+matches the Intel Mach-O UUID before and after signing and probes the binding
+from the DMG.
 
 Other platforms use the published architecture packages. The browser candidate
 uses DialogForgeIroh 0.2.0 with Rust core 1.0.2, matching the Node binding lock.
@@ -66,6 +73,10 @@ The binding is pinned per iroh version in `scripts/nativeIrohBinding.js`. A
 dependency bump without a matching binding leaves Intel macOS running a
 different iroh than every other platform, which breaks peer interoperability.
 Pre-release verification fails on that mismatch, so the two must move together:
+
+Update the source revision, version, and Rust toolchain pin together with the
+npm dependency. Rerun the Intel transport and exact DMG checks before release.
+For consumers still using the legacy download path:
 
 1. Bump `@number0/iroh` in `package.json` as usual.
 2. Dispatch **Build native iroh binding for Intel macOS** in

@@ -10,6 +10,8 @@ const path = require("node:path");
 const { execFileSync } = require("node:child_process");
 const asar = require("@electron/asar");
 const yaml = require("js-yaml");
+const { ensureNativeIrohBinding, requiresSelfBuiltBinding, sourceBuildRequired } = require("../../scripts/nativeIrohBinding");
+const { probeBinding } = require("../../scripts/probe-native-iroh");
 
 const root = path.resolve(__dirname, "../..");
 const productPath = path.resolve(process.argv[2]);
@@ -74,6 +76,25 @@ try {
         run(appImage, ["--appimage-extract"], { cwd: temporary, maxBuffer: 16 * 1024 * 1024 });
         fs.renameSync(path.join(temporary, "squashfs-root"), path.join(temporary, "linux-unpacked"));
         resources = path.join(temporary, "linux-unpacked", "resources");
+    }
+    if (sourceBuildRequired() && requiresSelfBuiltBinding(process.platform, process.arch)) {
+        const sourceBinding = ensureNativeIrohBinding(root);
+        const packagedBinding = path.join(resources, "app.asar.unpacked", "node_modules",
+            "@number0", "iroh", path.basename(sourceBinding));
+        const readBinaryUuid = (file) => run("dwarfdump", ["--uuid", file]).match(
+            /UUID: ([A-Fa-f0-9-]+) \(x86_64\)/
+        )?.[1];
+        const sourceUuid = readBinaryUuid(sourceBinding);
+        assert.ok(sourceUuid, "The source-built binding must have an Intel Mach-O UUID");
+        // Code signing can change the file checksum while preserving its link UUID.
+        assert.equal(readBinaryUuid(packagedBinding), sourceUuid, "DMG binding differs from the source build");
+        const probe = probeBinding(packagedBinding);
+        assert.equal(probe.status, 0, probe.error?.message || probe.stderr || probe.stdout);
+        receipt.intelIrohSourceBuild = {
+            uuid: sourceUuid,
+            sha256: digest(sourceBinding, "sha256", "hex"),
+            installedSha256: digest(packagedBinding, "sha256", "hex")
+        };
     }
     const manifest = JSON.parse(asar.extractFile(path.join(resources, "app.asar"), "package.json"));
     assert.equal(manifest.version, product.version);

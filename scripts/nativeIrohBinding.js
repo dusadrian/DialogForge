@@ -11,6 +11,8 @@ const { spawnSync } = require("child_process");
 // The exact accepted artifact is retained in the checksummed dependency release.
 const nativeIrohBindingPin = {
     version: "1.1.0",
+    sourceRevision: "5e451092dba0c1a09ee83ff6e5be37b1152a5c58",
+    rustToolchain: "1.98.0",
     repository: "dusadrian/DialogForge",
     releaseTag: "iroh-bindings-1.1.0",
     assetName: "iroh.darwin-x64.node",
@@ -41,6 +43,36 @@ const fileDigest = function(filePath) {
         .createHash("sha256")
         .update(fs.readFileSync(filePath))
         .digest("hex");
+};
+
+
+const sourceBuildRequired = function() {
+    return process.env.DIALOGFORGE_INTEL_IROH_SOURCE_BUILD === "1";
+};
+
+
+const sourceBuildReceiptPath = function(targetPath) {
+    return `${targetPath}.build.json`;
+};
+
+
+const verifySourceBinding = function(targetPath) {
+    const receiptPath = sourceBuildReceiptPath(targetPath);
+
+    if (!fs.existsSync(targetPath) || !fs.existsSync(receiptPath)) {
+        throw new Error("Intel iroh release downloads are disabled. Run node scripts/build-intel-iroh.js first.");
+    }
+
+    const receipt = JSON.parse(fs.readFileSync(receiptPath, "utf8"));
+
+    if (receipt.version !== nativeIrohBindingPin.version
+        || receipt.sourceRevision !== nativeIrohBindingPin.sourceRevision
+        || receipt.rustToolchain !== nativeIrohBindingPin.rustToolchain
+        || receipt.sha256 !== fileDigest(targetPath)) {
+        throw new Error("The Intel iroh binary does not match its source build receipt.");
+    }
+
+    return targetPath;
 };
 
 
@@ -76,6 +108,11 @@ const ensureNativeIrohBinding = function(sourceRoot, platform, arch) {
     }
 
     const targetPath = bindingTargetPath(sourceRoot);
+
+    if (sourceBuildRequired()) {
+        assertBindingPinMatchesDependency(sourceRoot);
+        return verifySourceBinding(targetPath);
+    }
 
     if (!fs.existsSync(targetPath)) {
         const url = downloadBinding(targetPath);
@@ -145,6 +182,9 @@ module.exports = {
     nativeIrohBindingPin,
     requiresSelfBuiltBinding,
     bindingTargetPath,
+    fileDigest,
+    sourceBuildRequired,
+    sourceBuildReceiptPath,
     ensureNativeIrohBinding,
     assertBindingPinMatchesDependency
 };
