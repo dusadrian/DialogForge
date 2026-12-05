@@ -8,10 +8,10 @@ on:
         required: true
         type: string
       rollback:
-        description: Rollback artifact. Published 1.0.26 is retained as a diagnostic for its startup failure.
+        description: Use the pinned rollback draft or the current published Intel installer.
         default: qualified-035
         type: choice
-        options: [qualified-035, published-current, published-026]
+        options: [qualified-035, published-current]
       rollback_sha256:
         description: SHA-256 of the public Intel DMG when using published-current.
         type: string
@@ -81,9 +81,6 @@ jobs:
             published-current)
               node tests/packaging/verify-installer-upgrade-rollback.js candidate previous/DialogR_intel.dmg \
                 "${ROLLBACK_SHA256:?Provide the published DMG digest}" "${ROLLBACK_VERSION:?Provide the published DMG version}"
-              ;;
-            published-026)
-              node tests/packaging/verify-installer-upgrade-rollback.js candidate
               ;;
           esac
       - name: Retain acceptance and failure evidence

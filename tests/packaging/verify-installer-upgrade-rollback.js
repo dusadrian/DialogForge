@@ -11,24 +11,20 @@ const asar = require("@electron/asar");
 const yaml = require("js-yaml");
 const { findMainWindowPage } = require("../electron/product-launch");
 
-const output = path.resolve(process.argv[2]);
+const [outputDirectory, previousInstaller, previousHash, previousVersion] = process.argv.slice(2);
+const versionPattern = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
+assert.ok(outputDirectory && previousInstaller && previousHash && previousVersion,
+    "Usage: verify-installer-upgrade-rollback.js <output directory> <rollback installer> <rollback SHA256> <rollback version>");
+assert.match(previousHash, /^[a-f0-9]{64}$/, "Rollback installer requires a pinned SHA256");
+assert.match(previousVersion, versionPattern, "Rollback installer requires an explicit DialogR version");
+const output = path.resolve(outputDirectory);
+const previous = path.resolve(previousInstaller);
 const temporary = fs.mkdtempSync(path.join(os.tmpdir(), "dialogforge-rollback-"));
 const userData = path.join(temporary, "profile");
 const installed = path.join(temporary, "installed");
-const previousAssets = {
-    darwin: ["DialogR-1.0.26-x64-mac.zip", "1034e7f59138ca176dcaf34bdcdee28ab5c3ffb3c57c40ef2d0d8c024f7c147b"],
-    linux: ["DialogR_intel.AppImage", "65999b382aac06aac41a75074dd8d8c5613aaf96d1a8773bf4f69afe1e6b0883"],
-    win32: ["DialogR_setup_intel.exe", "caef7428677d5ed3ec15fbd33b6388c03de5a065950f6c5a8f50f342e3f0f8ab"]
-};
-const [previousName, publishedHash] = previousAssets[process.platform];
-const previousArtifact = process.argv[3] ? path.resolve(process.argv[3]) : "";
-const previousHash = previousArtifact ? String(process.argv[4] || "") : publishedHash;
-const previousVersion = previousArtifact ? String(process.argv[5] || "1.0.26") : "1.0.26";
-assert.match(previousHash, /^[a-f0-9]{64}$/, "An explicit rollback artifact requires its SHA256");
-const previous = previousArtifact || path.join(temporary, previousName);
 const record = {
     platform: process.platform, arch: process.arch, previousHash, previousVersion,
-    previousSource: previousArtifact ? "retained qualified artifact" : "published 1.0.26",
+    previousInstaller: path.basename(previous),
     phases: [], scope: "installer replacement and manual rollback, not automatic updater UI"
 };
 const run = function(command, args, options = {}) {
@@ -77,7 +73,7 @@ const acceptInstalled = async function(artifact, version, irohVersion, phase) {
     const application = install(artifact);
     asar.uncacheAll();
     const manifest = JSON.parse(asar.extractFile(path.join(application.resources, "app.asar"), "package.json"));
-    assert.equal(manifest.version, version);
+    assert.equal(manifest.version, version, `Installed DialogR version mismatch during ${phase}`);
     assert.equal(manifest.dependencies["@number0/iroh"], irohVersion);
     const app = await _electron.launch({
         executablePath: application.executable,
@@ -126,11 +122,6 @@ const acceptInstalled = async function(artifact, version, irohVersion, phase) {
 
 const main = async function() {
     try {
-        if (!previousArtifact) {
-            const response = await fetch(`https://github.com/RODA/DialogR/releases/download/latest/${previousName}`);
-            assert.ok(response.ok, `Previous artifact download: ${response.status}`);
-            fs.writeFileSync(previous, Buffer.from(await response.arrayBuffer()));
-        }
         const actualHash = crypto.createHash("sha256").update(fs.readFileSync(previous)).digest("hex");
         assert.equal(actualHash, previousHash, "Previous release changed; review its pin before retesting");
         fs.mkdirSync(userData, {recursive: true});
@@ -144,7 +135,8 @@ const main = async function() {
         const channel = process.platform === "darwin" ? `latest-${process.arch}-mac.yml`
             : process.platform === "win32" ? "latest.yml" : "latest-linux.yml";
         const metadata = yaml.load(fs.readFileSync(path.join(output, channel), "utf8"));
-        assert.match(metadata.version, /^\d+\.\d+\.\d+/);
+        assert.match(metadata.version, versionPattern, "Candidate updater metadata requires a DialogR version");
+        record.candidateVersion = metadata.version;
         assert.equal(path.basename(metadata.path), metadata.path, "Updater asset must be a local filename");
         const candidate = path.join(output, metadata.path);
         assert.equal(
