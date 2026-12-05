@@ -11,7 +11,13 @@ on:
         description: Rollback artifact. Published 1.0.26 is retained as a diagnostic for its startup failure.
         default: qualified-035
         type: choice
-        options: [qualified-035, published-026]
+        options: [qualified-035, published-current, published-026]
+      rollback_sha256:
+        description: SHA-256 of the public Intel DMG when using published-current.
+        type: string
+      rollback_version:
+        description: DialogR version of the public Intel DMG when using published-current.
+        type: string
 
 permissions:
   contents: read
@@ -49,19 +55,37 @@ jobs:
           github-token: ${{ github.token }}
           path: candidate
       - name: Download the retained Electron 43 and iroh 0.35 rollback build
-        if: inputs.rollback != 'published-026'
+        if: inputs.rollback == 'qualified-035'
         env:
           GH_TOKEN: ${{ secrets.PRODUCT_REPOSITORY_TOKEN }}
         run: gh release download iroh-1.1-rollback --repo RODA/DialogR --pattern DialogR_intel.dmg --dir previous
+      - name: Download the current published Intel installer
+        if: inputs.rollback == 'published-current'
+        run: |
+          mkdir -p previous
+          curl --fail --silent --show-error --location \
+            https://github.com/RODA/DialogR/releases/download/latest/DialogR_intel.dmg \
+            --output previous/DialogR_intel.dmg
       - name: Exercise all three installed versions and retain every phase
         shell: bash
+        env:
+          ROLLBACK: ${{ inputs.rollback }}
+          ROLLBACK_SHA256: ${{ inputs.rollback_sha256 }}
+          ROLLBACK_VERSION: ${{ inputs.rollback_version }}
         run: |
-          if [ -f previous/DialogR_intel.dmg ]; then
-            node tests/packaging/verify-installer-upgrade-rollback.js candidate previous/DialogR_intel.dmg \
-              5977c99409c2cea062f5f4fadff24639d1c09eb91ddaf30e7cb2a64d9ca4965e
-          else
-            node tests/packaging/verify-installer-upgrade-rollback.js candidate
-          fi
+          case "$ROLLBACK" in
+            qualified-035)
+              node tests/packaging/verify-installer-upgrade-rollback.js candidate previous/DialogR_intel.dmg \
+                5977c99409c2cea062f5f4fadff24639d1c09eb91ddaf30e7cb2a64d9ca4965e 1.0.26
+              ;;
+            published-current)
+              node tests/packaging/verify-installer-upgrade-rollback.js candidate previous/DialogR_intel.dmg \
+                "${ROLLBACK_SHA256:?Provide the published DMG digest}" "${ROLLBACK_VERSION:?Provide the published DMG version}"
+              ;;
+            published-026)
+              node tests/packaging/verify-installer-upgrade-rollback.js candidate
+              ;;
+          esac
       - name: Retain acceptance and failure evidence
         if: always()
         uses: actions/upload-artifact@v4
