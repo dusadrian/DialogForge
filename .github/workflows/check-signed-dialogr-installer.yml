@@ -51,6 +51,8 @@ jobs:
           packages <- c("httpgd", "jsonlite", "askpass", "later", "digest", "admisc", "declared", "DDIwR", "statistics", "knitr")
           install.packages(packages, repos = c("https://dusadrian.r-universe.dev", "https://cloud.r-project.org"))
           stopifnot(all(vapply(packages, requireNamespace, logical(1), quietly = TRUE)))
+          cat("DIALOGFORGE_R_BINARY=", file.path(R.home("bin"), "Rterm.exe"), "\n",
+              file = Sys.getenv("GITHUB_ENV"), append = TRUE, sep = "")
       - run: npm ci
       - name: Download the signed executables without rebuilding
         uses: actions/download-artifact@v4
@@ -68,7 +70,10 @@ jobs:
             Write-Host "$($_.Name): $($signature.Status), $($signature.SignerCertificate.Subject)"
           }
       - name: Exercise the signed NSIS installation
-        run: node tests/packaging/verify-installer-artifact.js product candidate
+        shell: bash
+        run: |
+          set -o pipefail
+          node tests/packaging/verify-installer-artifact.js product candidate 2>&1 | tee candidate/installer-acceptance.log
       - name: Exercise installer replacement and manual rollback
         shell: bash
         env:

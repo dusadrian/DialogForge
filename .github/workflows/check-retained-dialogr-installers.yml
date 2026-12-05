@@ -37,6 +37,8 @@ jobs:
           packages <- c("httpgd", "jsonlite", "askpass", "later", "digest", "admisc", "declared", "DDIwR", "statistics", "knitr")
           install.packages(packages, repos = c("https://dusadrian.r-universe.dev", "https://cloud.r-project.org"))
           stopifnot(all(vapply(packages, requireNamespace, logical(1), quietly = TRUE)))
+          cat("DIALOGFORGE_R_BINARY=", file.path(R.home("bin"), "R"), "\n",
+              file = Sys.getenv("GITHUB_ENV"), append = TRUE, sep = "")
       - run: npm ci
       - name: Download the already qualified signed Intel installer
         uses: actions/download-artifact@v4
