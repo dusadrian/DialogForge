@@ -2,26 +2,27 @@ name: Check native Live Script transport
 
 on:
   push:
-    branches: [codex/iroh-110-qualification]
-    paths: [.github/workflows/check-live-script-transport.yml]
+    paths:
+      - '.github/workflows/check-live-script-transport.yml'
+      - 'package*.json'
+      - 'config/live-script-browser-artifact.json'
+      - 'scripts/nativeIrohBinding.js'
+      - 'src/script-editor/collaboration/**'
+      - 'src/shell-electron/collaboration/**'
+      - 'src/shell-web/browserLiveScriptTransport.ts'
+      - 'tests/script-editor/**'
+      - 'vendor/dialogforge-iroh/**'
   workflow_dispatch:
-    inputs:
-      intel_binding_run:
-        description: Successful Intel binding build run matching the pinned digest.
-        required: true
-        default: "39848814830"
-        type: string
 
 permissions:
   contents: read
-  actions: read
 
 jobs:
   transport:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-15-intel]
+        os: [ubuntu-latest, windows-latest, macos-15-intel, macos-15]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
@@ -32,14 +33,6 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm ci
-      - name: Download the qualified Intel candidate
-        if: runner.os == 'macOS'
-        uses: actions/download-artifact@v4
-        with:
-          name: iroh-darwin-x64
-          run-id: ${{ inputs.intel_binding_run || '39848814830' }}
-          github-token: ${{ github.token }}
-          path: node_modules/@number0/iroh
       - name: Verify platform selection and the Intel digest
         run: |
           node tests/packaging/verify-live-script-native-dependencies.js

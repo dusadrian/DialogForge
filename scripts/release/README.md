@@ -52,7 +52,7 @@ Candidate run `39848814830` built upstream tag `v1.1.0` and passed its Intel
 probe. Its SHA256 is pinned in `scripts/nativeIrohBinding.js`. The exact binary was promoted
 without rebuilding to the `iroh-bindings-1.1.0` dependency prerelease. Clean
 Intel builds download that durable release asset and verify the pinned digest.
-The transport matrix retains its original workflow-artifact source as evidence.
+The transport matrix uses the same pinned release asset as product builds.
 
 Other platforms use the published architecture packages. The browser candidate
 uses DialogForgeIroh 0.2.0 with Rust core 1.0.2, matching the Node binding lock.
