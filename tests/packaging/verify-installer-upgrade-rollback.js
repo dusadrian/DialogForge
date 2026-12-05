@@ -8,6 +8,7 @@ const path = require("node:path");
 const { execFileSync } = require("node:child_process");
 const { _electron } = require("playwright");
 const asar = require("@electron/asar");
+const yaml = require("js-yaml");
 const { findMainWindowPage } = require("../electron/product-launch");
 
 const output = path.resolve(process.argv[2]);
@@ -22,10 +23,11 @@ const previousAssets = {
 const [previousName, publishedHash] = previousAssets[process.platform];
 const previousArtifact = process.argv[3] ? path.resolve(process.argv[3]) : "";
 const previousHash = previousArtifact ? String(process.argv[4] || "") : publishedHash;
+const previousVersion = previousArtifact ? String(process.argv[5] || "1.0.26") : "1.0.26";
 assert.match(previousHash, /^[a-f0-9]{64}$/, "An explicit rollback artifact requires its SHA256");
 const previous = previousArtifact || path.join(temporary, previousName);
 const record = {
-    platform: process.platform, arch: process.arch, previousHash,
+    platform: process.platform, arch: process.arch, previousHash, previousVersion,
     previousSource: previousArtifact ? "retained qualified artifact" : "published 1.0.26",
     phases: [], scope: "installer replacement and manual rollback, not automatic updater UI"
 };
@@ -71,11 +73,12 @@ const preservedFiles = {
     "research.csv": "id,value\n1,3.14\n2,\n"
 };
 
-const acceptInstalled = async function(artifact, version, phase) {
+const acceptInstalled = async function(artifact, version, irohVersion, phase) {
     const application = install(artifact);
     asar.uncacheAll();
     const manifest = JSON.parse(asar.extractFile(path.join(application.resources, "app.asar"), "package.json"));
     assert.equal(manifest.version, version);
+    assert.equal(manifest.dependencies["@number0/iroh"], irohVersion);
     const app = await _electron.launch({
         executablePath: application.executable,
         args: process.platform === "linux" ? ["--no-sandbox"]
@@ -138,15 +141,25 @@ const main = async function() {
         for (const [name, content] of Object.entries(preservedFiles)) {
             fs.writeFileSync(path.join(userData, name), content);
         }
-        const candidate = path.join(output, process.platform === "darwin" ? "DialogR-1.0.27-x64-mac.zip" : previousName);
+        const channel = process.platform === "darwin" ? `latest-${process.arch}-mac.yml`
+            : process.platform === "win32" ? "latest.yml" : "latest-linux.yml";
+        const metadata = yaml.load(fs.readFileSync(path.join(output, channel), "utf8"));
+        assert.match(metadata.version, /^\d+\.\d+\.\d+/);
+        assert.equal(path.basename(metadata.path), metadata.path, "Updater asset must be a local filename");
+        const candidate = path.join(output, metadata.path);
+        assert.equal(
+            crypto.createHash("sha512").update(fs.readFileSync(candidate)).digest("base64"),
+            metadata.sha512,
+            "Candidate does not match its updater metadata"
+        );
         const failures = [];
-        for (const [artifact, version, phase] of [
-            [previous, "1.0.26", "before-upgrade"],
-            [candidate, "1.0.27", "after-upgrade"],
-            [previous, "1.0.26", "after-rollback"]
+        for (const [artifact, version, irohVersion, phase] of [
+            [previous, previousVersion, "0.35.0", "before-upgrade"],
+            [candidate, metadata.version, "1.1.0", "after-upgrade"],
+            [previous, previousVersion, "0.35.0", "after-rollback"]
         ]) {
             try {
-                await acceptInstalled(artifact, version, phase);
+                await acceptInstalled(artifact, version, irohVersion, phase);
             }
             catch (error) {
                 failures.push({phase, error: error.stack});

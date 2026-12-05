@@ -13,6 +13,15 @@ on:
         required: true
         type: string
 
+      rollback_sha256:
+        description: SHA-256 of the current published Windows installer selected for rollback.
+        required: true
+        type: string
+      rollback_version:
+        description: Version of the current published Windows installer selected for rollback.
+        required: true
+        type: string
+
 permissions:
   contents: read
   actions: read
@@ -60,8 +69,18 @@ jobs:
           }
       - name: Exercise the signed NSIS installation
         run: node tests/packaging/verify-installer-artifact.js product candidate
-      - name: Exercise upgrade and manual rollback
-        run: node tests/packaging/verify-installer-upgrade-rollback.js candidate
+      - name: Exercise installer replacement and manual rollback
+        shell: bash
+        env:
+          ROLLBACK_SHA256: ${{ inputs.rollback_sha256 }}
+          ROLLBACK_VERSION: ${{ inputs.rollback_version }}
+        run: |
+          mkdir -p previous
+          curl --fail --silent --show-error --location \
+            https://github.com/RODA/DialogR/releases/download/latest/DialogR_setup_intel.exe \
+            --output previous/DialogR_setup_intel.exe
+          node tests/packaging/verify-installer-upgrade-rollback.js candidate \
+            previous/DialogR_setup_intel.exe "$ROLLBACK_SHA256" "$ROLLBACK_VERSION"
       - name: Retain acceptance and failure evidence
         if: always()
         uses: actions/upload-artifact@v4
