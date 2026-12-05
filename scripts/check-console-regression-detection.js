@@ -75,8 +75,15 @@ const restoreListWrappedMethodName = function(directory) {
     const source = fs.readFileSync(file, "utf8");
     const extraction = /            # Dynamic S3 registration[\s\S]*?            stock_name <- \.subset2\(stock_name, 1L\)/;
     assert.ok(extraction.test(source), "The safe S3 method extraction was not found.");
-    fs.writeFileSync(file, source.replace(extraction,
-        "            stock_name <- declarations[declaration, 3L]"));
+    // WebR can already have list-backed S3 tables at startup. Introduce the
+    // regression only in the namespace where the console fixture registers.
+    fs.writeFileSync(file, source.replace(extraction, safeExtraction => [
+        '            if (is.element("head.DFConsolePackage", declarations$names)) {',
+        "                stock_name <- declarations$rows[declaration, 3L]",
+        "            } else {",
+        safeExtraction.replace(/^/gm, "    "),
+        "            }"
+    ].join("\n")));
 };
 
 
