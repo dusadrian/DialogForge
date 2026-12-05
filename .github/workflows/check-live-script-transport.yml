@@ -8,6 +8,7 @@ on:
       - 'config/live-script-browser-artifact.json'
       - 'scripts/nativeIrohBinding.js'
       - 'scripts/build-intel-iroh.js'
+      - 'scripts/probe-native-iroh.js'
       - 'src/script-editor/collaboration/**'
       - 'src/shell-electron/collaboration/**'
       - 'src/shell-web/browserLiveScriptTransport.ts'
