@@ -5,7 +5,11 @@ on:
     inputs:
       signing_run:
         description: Successful signing run whose retained artifacts will be installed unchanged.
-        default: "39854892631"
+        required: true
+        type: string
+
+      product_ref:
+        description: DialogR revision used to build the retained signed installer.
         required: true
         type: string
 
@@ -22,7 +26,7 @@ jobs:
       - uses: actions/checkout@v5
         with:
           repository: RODA/DialogR
-          ref: 5b337e428ff13b8f6069c9248f05c99d86da2852
+          ref: ${{ inputs.product_ref }}
           path: product
       - uses: actions/setup-node@v5
         with:
@@ -43,7 +47,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: signed-product-windows
-          run-id: ${{ inputs.signing_run || '39854892631' }}
+          run-id: ${{ inputs.signing_run }}
           github-token: ${{ github.token }}
           path: candidate
       - name: Verify the exact signed files

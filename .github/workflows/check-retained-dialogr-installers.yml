@@ -5,7 +5,6 @@ on:
     inputs:
       candidate_run:
         description: Successful DialogR Intel installer artifact run to qualify without rebuilding.
-        default: "39854329919"
         required: true
         type: string
       rollback:
@@ -44,7 +43,7 @@ jobs:
         with:
           repository: RODA/DialogR
           name: dialogr-macos
-          run-id: ${{ inputs.candidate_run || '39854329919' }}
+          run-id: ${{ inputs.candidate_run }}
           github-token: ${{ github.token }}
           path: candidate
       - name: Download the retained Electron 43 and iroh 0.35 rollback build

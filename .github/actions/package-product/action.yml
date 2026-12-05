@@ -19,6 +19,9 @@ inputs:
     default: ""
   release_token:
     required: true
+  publish_release:
+    required: false
+    default: "true"
   overwrite_release_assets:
     required: false
     default: "true"
@@ -156,7 +159,7 @@ runs:
       run: node scripts/refresh-windows-update-metadata.js --output-dir ./external-product/build/output
 
     - name: Upload files to GitHub release
-      if: ${{ inputs.release_tag != '' }}
+      if: ${{ inputs.release_tag != '' && inputs.publish_release == 'true' }}
       shell: bash
       env:
         RELEASE_TAG: ${{ inputs.release_tag }}
@@ -233,3 +236,14 @@ runs:
             echo "Verified published Windows asset $name ($digest)."
           done
         fi
+
+    - name: Retain signed qualification artifacts
+      if: ${{ inputs.platform == 'windows' && inputs.publish_release == 'false' }}
+      uses: actions/upload-artifact@v4
+      with:
+        name: signed-product-windows
+        path: |
+          external-product/build/output/*.exe
+          external-product/build/output/*.exe.blockmap
+          external-product/build/output/latest.yml
+        if-no-files-found: error
