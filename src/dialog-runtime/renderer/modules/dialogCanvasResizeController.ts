@@ -1,4 +1,6 @@
-const RESIZE_TARGET_SELECTOR = '[data-resize-with-dialog="true"]';
+// Only the positioned control owns the authored dimensions. Its inner plot
+// surface can carry the same resize flag and fills the control through CSS.
+const RESIZE_TARGET_SELECTOR = '[data-resize-with-dialog="true"][data-authored-width][data-authored-height]';
 const MOVE_TARGET_SELECTOR = '[data-move-with-dialog="true"]';
 
 export interface DialogCanvasResizeController {
