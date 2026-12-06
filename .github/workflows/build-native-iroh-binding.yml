@@ -62,7 +62,7 @@ jobs:
             cat SHA256SUMS
             echo '```'
             echo
-            echo "Pin this digest as sha256 in scripts/nativeIrohBinding.js."
+            echo "SHA256 for this workflow artifact."
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload the binding as a workflow artifact

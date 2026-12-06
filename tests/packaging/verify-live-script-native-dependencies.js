@@ -43,7 +43,8 @@ const sourceRoot = path.resolve(__dirname, "../..");
 assert.equal(requiresSelfBuiltBinding("darwin", "x64"), true);
 assert.equal(requiresSelfBuiltBinding("darwin", "arm64"), false);
 assert.equal(assertBindingPinMatchesDependency(sourceRoot), nativeIrohBindingPin.version);
-assert.match(nativeIrohBindingPin.sha256, /^[a-f0-9]{64}$/);
+assert.match(nativeIrohBindingPin.sourceRevision, /^[a-f0-9]{40}$/);
+assert.match(nativeIrohBindingPin.rustToolchain, /^\d+\.\d+\.\d+$/);
 assert.equal(nativeIrohBindingPin.assetName, "iroh.darwin-x64.node");
 assert.equal(bindingTargetPath(sourceRoot), path.join(
     sourceRoot, "node_modules", "@number0", "iroh", nativeIrohBindingPin.assetName
