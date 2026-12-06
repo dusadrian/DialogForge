@@ -10,7 +10,7 @@ const path = require("node:path");
 const { execFileSync } = require("node:child_process");
 const asar = require("@electron/asar");
 const yaml = require("js-yaml");
-const { ensureNativeIrohBinding, requiresSelfBuiltBinding, sourceBuildRequired } = require("../../scripts/nativeIrohBinding");
+const { ensureNativeIrohBinding, requiresSelfBuiltBinding, assertBindingPinMatchesDependency } = require("../../scripts/nativeIrohBinding");
 const { probeBinding } = require("../../scripts/probe-native-iroh");
 
 const root = path.resolve(__dirname, "../..");
@@ -77,7 +77,7 @@ try {
         fs.renameSync(path.join(temporary, "squashfs-root"), path.join(temporary, "linux-unpacked"));
         resources = path.join(temporary, "linux-unpacked", "resources");
     }
-    if (sourceBuildRequired() && requiresSelfBuiltBinding(process.platform, process.arch)) {
+    if (requiresSelfBuiltBinding(process.platform, process.arch)) {
         const sourceBinding = ensureNativeIrohBinding(root);
         const packagedBinding = path.join(resources, "app.asar.unpacked", "node_modules",
             "@number0", "iroh", path.basename(sourceBinding));
@@ -98,19 +98,20 @@ try {
     }
     const manifest = JSON.parse(asar.extractFile(path.join(resources, "app.asar"), "package.json"));
     assert.equal(manifest.version, product.version);
-    assert.equal(manifest.dependencies["@number0/iroh"], "1.1.0");
+    assert.equal(manifest.dependencies["@number0/iroh"], assertBindingPinMatchesDependency(root));
     const installedFeed = yaml.load(fs.readFileSync(path.join(resources, "app-update.yml"), "utf8"));
     assert.equal(installedFeed.provider, "generic");
-    assert.equal(installedFeed.url, "https://github.com/RODA/DialogR/releases/download/latest");
+    assert.equal(installedFeed.url, `https://github.com/RODA/${name}/releases/download/latest`);
     if (process.platform === "darwin") {
         assert.equal(installedFeed.channel, `latest-${process.arch}`);
     }
     process.stdout.write(run(process.execPath, [
         path.join(root, "scripts/verify-production-electron.js"),
         "--product-path", productPath,
-        "--output-dir", temporary
+        "--output-dir", temporary,
+        ...process.argv.slice(4)
     ], { timeout: 900000, maxBuffer: 16 * 1024 * 1024 }));
-    receipt.installedApplicationChecks = "all-six-passed";
+    receipt.installedApplicationChecks = process.argv.length > 4 ? "targeted-checks-passed" : "all-six-passed";
     fs.writeFileSync(path.join(outputDir, "installer-acceptance.json"), JSON.stringify(receipt, null, 4) + "\n");
     console.log(JSON.stringify(receipt, null, 4));
 }

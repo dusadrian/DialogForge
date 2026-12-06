@@ -27,8 +27,6 @@ jobs:
         os: [ubuntu-latest, windows-latest, macos-15-intel, macos-15]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
-    env:
-      DIALOGFORGE_INTEL_IROH_SOURCE_BUILD: ${{ matrix.os == 'macos-15-intel' && '1' || '0' }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -37,10 +35,7 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm ci
-      - name: Build the Intel iroh binding from source
-        if: matrix.os == 'macos-15-intel'
-        run: node scripts/build-intel-iroh.js
-      - name: Verify platform selection and the Intel digest
+      - name: Verify platform selection and prepare the Intel source binding
         run: |
           node tests/packaging/verify-live-script-native-dependencies.js
           node -e "require('./scripts/nativeIrohBinding').ensureNativeIrohBinding(process.cwd(),process.platform,process.arch)"

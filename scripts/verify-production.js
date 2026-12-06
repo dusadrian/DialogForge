@@ -102,7 +102,7 @@ const runReleasePreflight = function(productPath) {
 
     console.log(
         `Intel macOS iroh binding pinned to ${irohVersion}`
-        + ` (${nativeIrohBindingPin.releaseTag}).`
+        + ` (${nativeIrohBindingPin.sourceRevision}).`
     );
 
     const invocation = npmInvocation(["run", "check"]);

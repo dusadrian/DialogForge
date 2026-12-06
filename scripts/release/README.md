@@ -43,59 +43,24 @@ workflow identity.
 
 ## Native iroh binding for Intel macOS
 
-The iroh 1.1.0 candidate has no published Intel macOS binary. Intel builds
-continue to carry a self-built `iroh.darwin-x64.node`, qualified on a genuine
-Intel runner. Historically the published 0.35.0 universal binary crashed on
-Intel silicon; passing under Rosetta did not establish Intel compatibility.
+DialogForge builds the Intel macOS binding from source. The DialogR and
+DialogQCA Intel workflows compile and probe it before signing. Local Intel
+builds and the transport matrix prepare it through the same script when the
+binary or its receipt is missing. The script requires Git, Xcode command-line
+tools, and rustup on the Intel build host.
 
-Candidate run `39848814830` built upstream tag `v1.1.0` and passed its Intel
-probe. Its SHA256 is pinned in `scripts/nativeIrohBinding.js`. The exact binary was promoted
-without rebuilding to the `iroh-bindings-1.1.0` dependency prerelease. Clean
-The prerelease remains available to local Intel builds and jobs that select the
-legacy download path. The DialogR Intel workflows and the transport matrix
-instead run `node scripts/build-intel-iroh.js` on a genuine Intel runner. The
-script checks out a pinned upstream commit, uses the pinned Rust toolchain
-and Cargo lockfile, and probes the compiled binding before staging it. With
-`DIALOGFORGE_INTEL_IROH_SOURCE_BUILD=1`, packaging requires the build receipt and
-will fail if the binary is missing or its SHA256 differs. The installer check
-matches the Intel Mach-O UUID before and after signing and probes the binding
-from the DMG.
-
-Other platforms use the published architecture packages. The browser candidate
-uses DialogForgeIroh 0.2.0 with Rust core 1.0.2, matching the Node binding lock.
-Desktop and browser updates must be coordinated: relay connections with the
-old 0.35 transport failed qualification. Application protocol 2 alone does not
-establish transport compatibility.
-
-### Moving the pin when `@number0/iroh` changes
-
-The binding is pinned per iroh version in `scripts/nativeIrohBinding.js`. A
-dependency bump without a matching binding leaves Intel macOS running a
-different iroh than every other platform, which breaks peer interoperability.
-Pre-release verification fails on that mismatch, so the two must move together:
+`node scripts/build-intel-iroh.js` checks out the pinned iroh-ffi commit, uses the
+pinned Rust toolchain and Cargo lockfile, and probes the compiled binding before
+staging it. Subsequent builds reuse the binary after verifying its SHA256 and
+build receipt. The installer check matches the Intel Mach-O UUID before and
+after signing and probes the binding from the DMG.
 
 Update the source revision, version, and Rust toolchain pin together with the
 npm dependency. Rerun the Intel transport and exact DMG checks before release.
-For consumers still using the legacy download path:
 
-1. Bump `@number0/iroh` in `package.json` as usual.
-2. Dispatch **Build native iroh binding for Intel macOS** in
-   `dusadrian/DialogForge` with `iroh_version` set to the new version. It builds
-   on an Intel runner, probes the result there, and refuses to publish a binding
-   that crashes.
-3. Copy the SHA256 from the run summary into `scripts/nativeIrohBinding.js`,
-   updating both `version` and `sha256`.
-4. Re-run a product macOS Intel build. The packaged smoke check is the
-   regression test for this whole class of failure.
-
-To confirm a published version on real Intel hardware without releasing
-anything, dispatch **Probe native iroh on Intel macOS**; it reports PASS or FAIL
-per version. If a future published version passes there, Intel can go back to
-the stock binary and this pin can be retired.
-
-To build and check an `iroh-ffi` tag without publishing it, dispatch **Build
-native iroh binding for Intel macOS** with `publish_release` unset; it still
-probes the result and uploads it as a workflow artifact.
+Other platforms use the published architecture packages. The browser candidate
+uses DialogForgeIroh 0.2.0 with Rust core 1.0.2, matching the Node binding lock.
+Desktop and browser updates must be coordinated.
 
 ## Coordinated iroh 1.1 rollout
 
