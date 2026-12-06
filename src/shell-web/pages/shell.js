@@ -2904,6 +2904,7 @@ const buildAboutPayload = function () {
     return createAboutPayload({
         about: composition.productAbout || {},
         productName: String(composition.product?.name || "Application"),
+        productId: String(composition.product?.id || ""),
         version: String(composition.product?.version || ""),
         translate(key, values) {
             return values

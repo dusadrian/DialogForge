@@ -3,15 +3,60 @@
 <head>
   <meta charset="UTF-8" />
   <title>About Application</title>
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' data:;">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src https:;">
+  <link rel="stylesheet" href="./shared/dmTheme.css" />
   <style>
     body {
       margin: 0;
-      font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, 'Noto Sans', 'Liberation Sans', sans-serif;
       line-height: 1.4;
-      color: #1b1f23;
-      background: #ffffff;
+      background: var(--dm-panel-bg);
       overflow: auto;
+    }
+    #feedbackDialog {
+      box-sizing: border-box;
+      width: min(26rem, calc(100% - 2rem));
+      max-height: calc(100% - 2rem);
+      border: 1px solid var(--dm-border-strong);
+      border-radius: 4px;
+      background: var(--dm-panel-bg);
+      color: var(--dm-text);
+    }
+    #feedbackForm {
+      display: grid;
+      gap: 10px;
+    }
+    #feedbackForm label {
+      display: grid;
+      gap: 4px;
+    }
+    #feedbackForm :is(input, select, textarea) {
+      padding-block: 4px;
+      padding-inline-start: 6px;
+    }
+    #feedbackForm .dm-actions {
+      flex-wrap: wrap;
+    }
+    #feedbackStatus, #feedbackReceipt {
+      overflow-wrap: anywhere;
+    }
+    #feedbackStatus:empty, #feedbackReceipt:empty {
+      display: none;
+    }
+    #feedbackScreenshot {
+      max-width: 100%;
+    }
+    #feedbackScreenshotPreview {
+      display: block;
+      max-width: 100%;
+      max-height: 8rem;
+      margin-block: 6px;
+      object-fit: contain;
+    }
+    #feedbackScreenshotPreview[hidden] {
+      display: none;
+    }
+    #feedbackForm textarea {
+      resize: vertical;
     }
     .about {
       padding: 20px 24px;
@@ -75,10 +120,194 @@
     <p><span id="authorLabel">Author:</span> <span id="authorName"></span></p>
     <hr />
     <p class="meta" id="aboutCopyright"></p>
+    <button id="feedbackOpen" class="dm-action-button" type="button" hidden data-label="Send feedback">Send feedback</button>
+    <p id="feedbackReceipt" role="status"></p>
   </div>
+  <dialog id="feedbackDialog" aria-labelledby="feedbackTitle">
+    <form id="feedbackForm">
+      <h1 id="feedbackTitle" data-label="Send feedback">Send feedback</h1>
+      <label>
+        <span data-label="Category">Category</span>
+        <select name="category" class="dm-standard-select">
+          <option value="bug" data-label="Bug report">Bug report</option>
+          <option value="feature" data-label="Feature request">Feature request</option>
+          <option value="accessibility" data-label="Accessibility issue">Accessibility issue</option>
+          <option value="other" data-label="Other">Other</option>
+        </select>
+      </label>
+      <label>
+        <span data-label="Description">Description</span>
+        <textarea name="description" rows="5" maxlength="4000" required autofocus></textarea>
+      </label>
+      <label>
+        <span data-label="Reply email (optional)">Reply email (optional)</span>
+        <input name="email" type="email" maxlength="254" />
+      </label>
+      <div id="feedbackAttachment" hidden>
+        <label>
+          <span data-label="Screenshot (optional)">Screenshot (optional)</span>
+          <input id="feedbackScreenshot" type="file" accept="image/png,image/jpeg" />
+        </label>
+        <img id="feedbackScreenshotPreview" hidden alt="Screenshot preview" />
+        <button id="feedbackRemoveScreenshot" class="dm-action-button" type="button"
+          data-label="Remove screenshot" hidden>Remove screenshot</button>
+      </div>
+      <div class="dm-actions">
+        <button id="feedbackSend" class="dm-action-button" type="submit" data-label="Send">Send</button>
+        <button id="feedbackCancel" class="dm-action-button" type="button" data-label="Cancel">Cancel</button>
+      </div>
+      <p id="feedbackStatus" role="status"></p>
+    </form>
+  </dialog>
   <script>
+    const feedbackOpen = document.getElementById("feedbackOpen");
+    const feedbackDialog = document.getElementById("feedbackDialog");
+    const feedbackForm = document.getElementById("feedbackForm");
+    const feedbackSend = document.getElementById("feedbackSend");
+    const feedbackCancel = document.getElementById("feedbackCancel");
+    const feedbackStatus = document.getElementById("feedbackStatus");
+    const feedbackReceipt = document.getElementById("feedbackReceipt");
+    const feedbackAttachment = document.getElementById("feedbackAttachment");
+    const feedbackScreenshot = document.getElementById("feedbackScreenshot");
+    const feedbackPreview = document.getElementById("feedbackScreenshotPreview");
+    const feedbackRemoveScreenshot = document.getElementById("feedbackRemoveScreenshot");
+    let screenshotPreviewUrl;
+    let feedback;
+
+    const feedbackLabel = function(label) {
+      return feedback?.labels?.[label] || label;
+    };
+    const clearScreenshotPreview = function() {
+      if (screenshotPreviewUrl) URL.revokeObjectURL(screenshotPreviewUrl);
+      screenshotPreviewUrl = undefined;
+      feedbackPreview.removeAttribute("src");
+      feedbackPreview.hidden = true;
+    };
+
+    const updateScreenshotPreview = function() {
+      clearScreenshotPreview();
+      const screenshot = feedbackScreenshot.files[0];
+      feedbackRemoveScreenshot.hidden = !screenshot;
+      let error = "";
+      if (screenshot) {
+        if (!["image/png", "image/jpeg"].includes(screenshot.type) || !screenshot.size) {
+          error = feedbackLabel("Choose a PNG or JPEG screenshot.");
+        }
+        else if (screenshot.size > feedback.screenshotMaxBytes) {
+          error = feedbackLabel("The screenshot is too large.");
+        }
+        else {
+          screenshotPreviewUrl = URL.createObjectURL(screenshot);
+          feedbackPreview.src = screenshotPreviewUrl;
+          feedbackPreview.hidden = false;
+        }
+      }
+      feedbackScreenshot.setCustomValidity(error);
+      feedbackStatus.textContent = error;
+    };
+
+    const encodeScreenshot = function(file) {
+      return new Promise(function(resolve, reject) {
+        const reader = new FileReader();
+        reader.addEventListener("load", function() {
+          resolve(String(reader.result).split(",")[1]);
+        });
+        reader.addEventListener("error", reject);
+        reader.readAsDataURL(file);
+      });
+    };
+
+    feedbackScreenshot.addEventListener("change", updateScreenshotPreview);
+    feedbackRemoveScreenshot.addEventListener("click", function() {
+      feedbackScreenshot.value = "";
+      updateScreenshotPreview();
+      feedbackScreenshot.focus();
+    });
+
+    feedbackOpen.addEventListener("click", function() {
+      feedbackReceipt.textContent = "";
+      feedbackStatus.textContent = "";
+      feedbackDialog.showModal();
+    });
+    feedbackCancel.addEventListener("click", function() {
+      feedbackDialog.close();
+    });
+    feedbackDialog.addEventListener("cancel", function(event) {
+      if (feedbackSend.disabled) event.preventDefault();
+    });
+    feedbackForm.addEventListener("submit", async function(event) {
+      event.preventDefault();
+      if (!feedback || feedbackSend.disabled) return;
+
+      const data = new FormData(feedbackForm);
+      const description = String(data.get("description")).trim();
+      if (!description) {
+        feedbackForm.elements.description.focus();
+        return;
+      }
+      const screenshot = feedback.screenshotMaxBytes > 0 ? feedbackScreenshot.files[0] : null;
+      feedbackSend.disabled = true;
+      feedbackScreenshot.disabled = true;
+      feedbackRemoveScreenshot.disabled = true;
+      feedbackCancel.disabled = true;
+      feedbackStatus.textContent = feedbackLabel("Sending…");
+
+      try {
+        const attachment = screenshot ? await encodeScreenshot(screenshot) : undefined;
+        const response = await fetch(feedback.url, {
+          method: "POST",
+          credentials: "omit",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            product: feedback.productId,
+            version: feedback.version,
+            host: location.protocol === "file:" ? "desktop" : "web",
+            category: data.get("category"),
+            description,
+            email: data.get("email"),
+            attachment
+          }),
+          signal: AbortSignal.timeout(15000)
+        });
+        if (response.status === 404 || response.status === 503) {
+          feedbackStatus.textContent = feedbackLabel("The feedback service is unavailable.");
+          return;
+        }
+        if (response.status === 413) {
+          feedbackStatus.textContent = feedbackLabel("The screenshot is too large.");
+          return;
+        }
+        if (screenshot && response.status === 415) {
+          feedbackStatus.textContent = feedbackLabel("Choose a PNG or JPEG screenshot.");
+          return;
+        }
+        if (!response.ok) throw new Error("Report submission failed");
+        const receipt = await response.json();
+        if (typeof receipt.id !== "string") throw new Error("Missing report ID");
+        feedbackForm.reset();
+        updateScreenshotPreview();
+        feedbackDialog.close();
+        feedbackReceipt.textContent = feedbackLabel("Report sent.") + " " + receipt.id;
+      }
+      catch {
+        feedbackStatus.textContent = feedbackLabel("Couldn't send the report. Try again.");
+      }
+      finally {
+        feedbackSend.disabled = false;
+        feedbackScreenshot.disabled = false;
+        feedbackRemoveScreenshot.disabled = false;
+        feedbackCancel.disabled = false;
+      }
+    });
     window.renderDialogForgeAbout = function(payload) {
       const data = payload || {};
+      feedback = data.feedback;
+      feedbackOpen.hidden = !feedback;
+      feedbackAttachment.hidden = !feedback?.screenshotMaxBytes;
+      feedbackPreview.alt = feedbackLabel("Screenshot preview");
+      for (const element of document.querySelectorAll("[data-label]")) {
+        element.textContent = feedbackLabel(element.dataset.label);
+      }
 
       document.title = data.title || "";
       document.getElementById("aboutTitle").textContent = data.title || "";

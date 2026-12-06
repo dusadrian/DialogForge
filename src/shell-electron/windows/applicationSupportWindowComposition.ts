@@ -412,6 +412,7 @@ export const createApplicationSupportWindowComposition = function(
         return createAboutPayload({
             about: options.composition.productAbout,
             productName: options.composition.product.name,
+            productId: options.composition.product.id,
             version: String(options.composition.product.version || options.app.getVersion()),
             translate: options.translate
         });
