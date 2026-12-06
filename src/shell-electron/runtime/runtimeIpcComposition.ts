@@ -148,7 +148,7 @@ export const createRuntimeIpcComposition = function(
                     metadataRefreshes: prepared.metadataRefreshes,
                     reportMetadataError: options.reportError,
                     refreshProductDialogs:
-                        workspaceUpdateChangesDialogVariables(prepared.effects)
+                        workspaceUpdateChangesDialogVariables(prepared.effects, update)
                 }
             );
             if (!delivered) {

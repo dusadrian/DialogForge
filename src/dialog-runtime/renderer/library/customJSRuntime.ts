@@ -1996,15 +1996,6 @@ const customJSRuntime = {
       onChange,
       onClick,
       onInput,
-      onWorkspaceDataUpdated: (fn: DialogScriptValue) => {
-        if (typeof fn !== 'function') {
-          throw new TypeError('onWorkspaceDataUpdated() expects a function');
-        }
-        workspaceDataUpdatedHandlers.add(fn);
-        return () => {
-          workspaceDataUpdatedHandlers.delete(fn);
-        };
-      },
       getActiveDataset,
       setActiveDataset,
       clearActiveDataset,
