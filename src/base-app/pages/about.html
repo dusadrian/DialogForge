@@ -299,6 +299,13 @@
         feedbackCancel.disabled = false;
       }
     });
+    window.resetDialogForgeAboutFeedback = function() {
+      feedbackDialog.close();
+      feedbackForm.reset();
+      updateScreenshotPreview();
+      feedbackReceipt.textContent = "";
+    };
+
     window.renderDialogForgeAbout = function(payload) {
       const data = payload || {};
       feedback = data.feedback;

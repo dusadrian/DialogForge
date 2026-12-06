@@ -2926,56 +2926,83 @@ const renderAboutPayload = function (frame, payload) {
     return true;
 };
 
-const openAboutModal = function () {
-    const surfaces = browserFrameSurfaces();
-    const existing = surfaces.get("about");
+let aboutPreparation = null;
 
-    if (existing) {
-        if (!existing.layer.inert) {
-            activateModelessSurface("about");
-            existing.frame.focus();
-        }
-        return;
+const prepareAboutModal = function () {
+    if (aboutPreparation) {
+        return aboutPreparation;
     }
 
+    const surfaces = browserFrameSurfaces();
     const payload = buildAboutPayload();
-    const surface = surfaces.open({
-        id: "about",
-        title: payload.title,
-        src: "/src/base-app/pages/about.html",
-        width: 610,
-        height: 500,
-        prepared: true,
-        role: "dialog",
-        ariaModal: false,
-        frameTitle: payload.title,
-        storageKey: "about",
-        onFrameLoad: async function () {
-            const frame = surface.frame;
-            const document = frame.contentDocument;
-            const currentPayload = buildAboutPayload();
+    aboutPreparation = new Promise((resolve, reject) => {
+        const definition = {
+            id: "about",
+            title: payload.title,
+            src: "/src/base-app/pages/about.html",
+            width: 610,
+            height: 500,
+            prepared: true,
+            role: "dialog",
+            ariaModal: false,
+            frameTitle: payload.title,
+            storageKey: "about",
+            onFrameLoad: async function () {
+                try {
+                    const frame = surface.frame;
+                    const frameDocument = frame.contentDocument;
+                    const currentPayload = buildAboutPayload();
 
-            if (!document || !renderAboutPayload(frame, currentPayload)) {
-                surfaces.close("about");
-                return;
-            }
+                    if (!frameDocument || !renderAboutPayload(frame, currentPayload)) {
+                        throw new Error("Could not prepare the About window.");
+                    }
 
-            surfaces.updateTitle("about", currentPayload.title);
-            // Lay out the populated page so its fonts start loading before reveal.
-            document.body.getBoundingClientRect();
-            await document.fonts.ready;
-
-            if (surfaces.get("about")?.frame === frame) {
+                    // Lay out the populated page so its fonts start loading before reveal.
+                    frameDocument.body.getBoundingClientRect();
+                    await frameDocument.fonts.ready;
+                    surfaces.open({ ...definition, retainOnClose: true });
+                    surfaces.updateTitle("about", buildAboutPayload().title);
+                    resolve();
+                }
+                catch (error) {
+                    surfaces.close("about");
+                    reject(error);
+                }
+            },
+            onClose: function () {
+                surface.frame.contentWindow?.resetDialogForgeAboutFeedback?.();
+            },
+            onActivate: function () {
                 activateModelessSurface("about");
-                surfaces.show("about");
             }
-        },
-        onActivate: function () {
-            activateModelessSurface("about");
-        }
+        };
+        const surface = surfaces.open(definition);
+        installModelessSurfaceActivation("about", surface.layer);
+    }).catch((error) => {
+        aboutPreparation = null;
+        throw error;
     });
 
-    installModelessSurfaceActivation("about", surface.layer);
+    return aboutPreparation;
+};
+
+const preloadAboutModal = function () {
+    const prepare = () => {
+        void prepareAboutModal().catch((error) => console.error(error));
+    };
+
+    if (document.readyState === "complete") {
+        prepare();
+    }
+    else {
+        window.addEventListener("load", prepare, { once: true });
+    }
+};
+
+const openAboutModal = async function () {
+    await prepareAboutModal();
+    activateModelessSurface("about");
+    browserFrameSurfaces().show("about");
 };
 
 const openDeveloperDiagnosticsModal = function () {
@@ -3317,7 +3344,7 @@ const sharedMenuCommandHandler = createMainMenuCommandHandler({
         openSettingsModal();
     },
     showProductInfo() {
-        openAboutModal();
+        void openAboutModal().catch((error) => console.error(error));
     },
     openDeveloperDiagnostics() {
         openDeveloperDiagnosticsModal();
@@ -5211,6 +5238,7 @@ loadComposition()
         renderComposition();
         await ensureRuntime();
         await waitForBrowserAnimationFrameSettled(window);
+        preloadAboutModal();
         browserZoomAdapter.broadcast();
         await openMoodleLaunchScriptEditor();
     })
