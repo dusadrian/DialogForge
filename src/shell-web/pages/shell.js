@@ -2927,32 +2927,55 @@ const renderAboutPayload = function (frame, payload) {
 };
 
 const openAboutModal = function () {
-    const payload = buildAboutPayload();
-    let surface = null;
-    const render = function () {
-        if (surface) {
-            renderAboutPayload(surface.frame, buildAboutPayload());
-        }
-    };
+    const surfaces = browserFrameSurfaces();
+    const existing = surfaces.get("about");
 
-    surface = browserFrameSurfaces().open({
+    if (existing) {
+        if (!existing.layer.inert) {
+            activateModelessSurface("about");
+            existing.frame.focus();
+        }
+        return;
+    }
+
+    const payload = buildAboutPayload();
+    const surface = surfaces.open({
         id: "about",
         title: payload.title,
         src: "/src/base-app/pages/about.html",
         width: 610,
         height: 500,
+        prepared: true,
         role: "dialog",
         ariaModal: false,
         frameTitle: payload.title,
         storageKey: "about",
-        onFrameLoad: render,
+        onFrameLoad: async function () {
+            const frame = surface.frame;
+            const document = frame.contentDocument;
+            const currentPayload = buildAboutPayload();
+
+            if (!document || !renderAboutPayload(frame, currentPayload)) {
+                surfaces.close("about");
+                return;
+            }
+
+            surfaces.updateTitle("about", currentPayload.title);
+            // Lay out the populated page so its fonts start loading before reveal.
+            document.body.getBoundingClientRect();
+            await document.fonts.ready;
+
+            if (surfaces.get("about")?.frame === frame) {
+                activateModelessSurface("about");
+                surfaces.show("about");
+            }
+        },
         onActivate: function () {
             activateModelessSurface("about");
         }
     });
 
     installModelessSurfaceActivation("about", surface.layer);
-    render();
 };
 
 const openDeveloperDiagnosticsModal = function () {
