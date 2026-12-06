@@ -116,6 +116,8 @@ export interface StartupTaskDefinition {
 
 
 export interface ProductAboutDefinition {
+    feedbackUrl?: string;
+    feedbackScreenshotMaxBytes?: number;
     body: string[];
     highlights: string[];
     authorLabel: string;
