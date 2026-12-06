@@ -1507,7 +1507,7 @@ const applyBrowserWorkspaceUpdate = async function (update, snapshot) {
     const delivered = await broadcastBrowserWorkspaceSnapshot(
         snapshot,
         async function(_snapshot, isCurrent) {
-            if (isCurrent() && workspaceUpdateChangesDialogVariables(prepared.effects)) {
+            if (isCurrent() && workspaceUpdateChangesDialogVariables(prepared.effects, update)) {
                 await notifyBrowserDialogsWorkspaceChanged();
             }
         },

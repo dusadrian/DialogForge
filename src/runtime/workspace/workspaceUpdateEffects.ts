@@ -1,6 +1,7 @@
 import type {
     WorkspaceUpdate
 } from "../provider-contract/runtimeProvider";
+import { isWorkspaceDatasetCandidate } from "./workspaceDatasetSelection";
 
 
 export interface WorkspaceDatasetCacheEffect {
@@ -210,8 +211,14 @@ export const prepareWorkspaceDatasetCacheEffects = function(
 
 
 export const workspaceUpdateChangesDialogVariables = function(
-    effects: WorkspaceDatasetCacheEffect[]
+    effects: WorkspaceDatasetCacheEffect[],
+    update?: WorkspaceUpdate
 ): boolean {
+    // Dialogs can consume workspace objects such as fitted models as well as datasets.
+    if (update && (update.added.length || update.removed.length
+        || update.updated.some(object => !isWorkspaceDatasetCandidate(object)))) {
+        return true;
+    }
     return effects.some(function(effect) {
         return effect.variableMetadata || effect.removed;
     });
