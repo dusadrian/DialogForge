@@ -151,7 +151,8 @@ const resolveProductExtraResource = function (resource, stagedProductPath) {
         from: path.join(stagedProductPath, from)
     });
 };
-const createBuildConfigPath = function (productBuildConfig, stagedProductPath, platform, arch, includeZipTarget) {
+const createBuildConfigPath = function (productBuildConfig, stagedProductPath, selection, includeZipTarget) {
+    const { platform, arch, sign } = selection;
     const configPath = path.join(distDir, "electron-builder-product.override.json");
     const packageJsonPath = path.join(distDir, "package.json");
     const packageJson = JSON.parse(fs.readFileSync(packageJsonPath, "utf8"));
@@ -194,6 +195,13 @@ const createBuildConfigPath = function (productBuildConfig, stagedProductPath, p
         mergedBuild.mac = Object.assign({}, mergedBuild.mac || {}, {
             target
         });
+        if (sign && mergedBuild.mac.sign == null) {
+            // electron-builder 26's default path replaces the selected certificate hash
+            // with its name. Its sign hook receives the original hash and signing options.
+            mergedBuild.mac.sign = require.resolve("app-builder-lib/out/codeSign/macCodeSign", {
+                paths: [path.dirname(electronBuilderBinary())]
+            });
+        }
     }
 
     fs.writeFileSync(configPath, JSON.stringify(mergedBuild, null, 4));
@@ -618,8 +626,7 @@ const main = function () {
     const buildConfigPath = createBuildConfigPath(
         productBuildConfig,
         stagedProductPath,
-        selection.platform,
-        selection.arch,
+        selection,
         Boolean(autoUpdatePolicy)
     );
     if (runtimeProviders.length > 0) {
