@@ -2016,19 +2016,7 @@ workspace_dataset_calibration_flags <- function(column) {
 
     if (isTRUE(integer_values)) {
         binary <- all(values == 0 | values == 1)
-        minimum <- suppressWarnings(min(values))
-        maximum <- suppressWarnings(max(values))
-
-        if (
-            is.finite(minimum) &&
-            is.finite(maximum) &&
-            !is.na(minimum) &&
-            !is.na(maximum) &&
-            identical(minimum, 0) &&
-            maximum >= 2
-        ) {
-            multi_value <- length(unique(values)) == maximum + 1
-        }
+        multi_value <- any(values >= 2) && all(values <= 15)
     }
 
     list(
