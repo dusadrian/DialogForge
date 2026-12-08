@@ -204,6 +204,7 @@ runtime_transport_dedicated_params <- function(fields) {
             runtime_transport_vector(fields, "coreSelectionValues"),
             runtime_transport_vector(fields, "coreSelectionNames")
         ),
+        necessity = runtime_transport_value(fields, "necessity"),
         thresholds = runtime_transport_numeric_vector(fields, "thresholds"),
         thresholdNames = runtime_transport_vector(fields, "thresholdNames"),
         variant = runtime_transport_value(fields, "variant"),

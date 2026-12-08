@@ -245,6 +245,7 @@ export const encodeRuntimeControlRequest = function(
         ),
         coreSelectionNames: safeEncode(coreSelections.names),
         coreSelectionValues: safeEncode(coreSelections.values),
+        ...(params.necessity ? { necessity: safeEncode(params.necessity) } : {}),
         thresholds: safeEncode(encodeArray(params.thresholds)),
         thresholdNames: safeEncode(encodeArray(params.thresholdNames)),
         variant: safeEncode(params.variant),
