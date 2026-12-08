@@ -2957,9 +2957,10 @@ const prepareAboutModal = function () {
                         throw new Error("Could not prepare the About window.");
                     }
 
-                    // Lay out the populated page so its fonts start loading before reveal.
-                    frameDocument.body.getBoundingClientRect();
-                    await frameDocument.fonts.ready;
+                    await frame.contentWindow.observeDialogForgeAboutHeight((height) => {
+                        definition.height = surface.titlebar.offsetHeight + height;
+                        surface.shell.style.height = definition.height + "px";
+                    });
                     surfaces.open({ ...definition, retainOnClose: true });
                     surfaces.updateTitle("about", buildAboutPayload().title);
                     resolve();

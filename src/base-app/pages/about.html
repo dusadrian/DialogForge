@@ -6,10 +6,12 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src https:;">
   <link rel="stylesheet" href="./shared/dmTheme.css" />
   <style>
+    html, body {
+      background: var(--dm-panel-bg);
+    }
     body {
       margin: 0;
       line-height: 1.4;
-      background: var(--dm-panel-bg);
       overflow: auto;
     }
     #feedbackDialog {
@@ -304,6 +306,17 @@
       feedbackForm.reset();
       updateScreenshotPreview();
       feedbackReceipt.textContent = "";
+    };
+
+    window.observeDialogForgeAboutHeight = async function(resize) {
+      const content = document.querySelector(".about");
+      const measure = () => Math.ceil(content.getBoundingClientRect().height);
+      // Start font loading at the populated width before measuring the first visible size.
+      measure();
+      await document.fonts.ready;
+      const fit = () => resize(measure());
+      fit();
+      new ResizeObserver(fit).observe(content);
     };
 
     window.renderDialogForgeAbout = function(payload) {

@@ -12,6 +12,7 @@ AGENTS.md
 tests/*
 !tests/electron/
 tests/electron/*
+!tests/electron/verify-about-window-parity.js
 !tests/electron/product-launch.js
 !tests/electron/verify-product-dialog-workflow.js
 !tests/fixtures/
