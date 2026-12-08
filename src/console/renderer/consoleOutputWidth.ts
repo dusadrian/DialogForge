@@ -12,13 +12,12 @@ export const readConsoleOutputWidth = function(
         const viewport = root?.firstElementChild instanceof HTMLElement
             ? root.firstElementChild
             : terminal;
-        const rect = viewport?.getBoundingClientRect?.();
         const style = viewport ? windowRef.getComputedStyle(viewport) : null;
         const horizontalPadding = style
             ? Number.parseFloat(style.paddingLeft || "0")
                 + Number.parseFloat(style.paddingRight || "0")
             : 0;
-        const width = Number(rect?.width || 0) - Math.max(0, horizontalPadding || 0);
+        const width = Number(viewport?.clientWidth || 0) - Math.max(0, horizontalPadding || 0);
 
         if (!Number.isFinite(width) || width <= 0) {
             return null;
@@ -46,7 +45,7 @@ export const readConsoleOutputWidth = function(
             return null;
         }
 
-        return Math.max(80, Math.min(360, Math.floor(width / characterWidth)));
+        return Math.max(10, Math.min(360, Math.floor(width / characterWidth)));
     }
     catch {
         return null;

@@ -77,7 +77,7 @@ runtime_output_width <- function(value) {
         return(NULL)
     }
 
-    max(80L, min(360L, width))
+    max(10L, min(360L, width))
 }
 
 

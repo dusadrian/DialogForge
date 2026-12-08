@@ -295,6 +295,8 @@ export const createConsoleFlowView = (deps: {
     viewport.style.flex = '1 1 auto';
     viewport.style.minHeight = '0';
     viewport.style.overflow = 'auto';
+    // Keep the print width stable when a command first makes the console scroll.
+    viewport.style.overflowY = 'scroll';
     viewport.style.padding = `8px 4px ${INPUT_BOTTOM_CLEARANCE_PX}px 7px`;
     viewport.style.boxSizing = 'border-box';
     viewport.style.fontFamily = `var(--dm-console-font-family, ${CONSOLE_FONT_FAMILY})`;
