@@ -2926,33 +2926,84 @@ const renderAboutPayload = function (frame, payload) {
     return true;
 };
 
-const openAboutModal = function () {
-    const payload = buildAboutPayload();
-    let surface = null;
-    const render = function () {
-        if (surface) {
-            renderAboutPayload(surface.frame, buildAboutPayload());
-        }
-    };
+let aboutPreparation = null;
 
-    surface = browserFrameSurfaces().open({
-        id: "about",
-        title: payload.title,
-        src: "/src/base-app/pages/about.html",
-        width: 610,
-        height: 500,
-        role: "dialog",
-        ariaModal: false,
-        frameTitle: payload.title,
-        storageKey: "about",
-        onFrameLoad: render,
-        onActivate: function () {
-            activateModelessSurface("about");
-        }
+const prepareAboutModal = function () {
+    if (aboutPreparation) {
+        return aboutPreparation;
+    }
+
+    const surfaces = browserFrameSurfaces();
+    const payload = buildAboutPayload();
+    aboutPreparation = new Promise((resolve, reject) => {
+        const definition = {
+            id: "about",
+            title: payload.title,
+            src: "/src/base-app/pages/about.html",
+            width: 610,
+            height: 500,
+            prepared: true,
+            role: "dialog",
+            ariaModal: false,
+            frameTitle: payload.title,
+            storageKey: "about",
+            onFrameLoad: async function () {
+                try {
+                    const frame = surface.frame;
+                    const frameDocument = frame.contentDocument;
+                    const currentPayload = buildAboutPayload();
+
+                    if (!frameDocument || !renderAboutPayload(frame, currentPayload)) {
+                        throw new Error("Could not prepare the About window.");
+                    }
+
+                    await frame.contentWindow.observeDialogForgeAboutHeight((height) => {
+                        definition.height = surface.titlebar.offsetHeight + height;
+                        surface.shell.style.height = definition.height + "px";
+                    });
+                    surfaces.open({ ...definition, retainOnClose: true });
+                    surfaces.updateTitle("about", buildAboutPayload().title);
+                    resolve();
+                }
+                catch (error) {
+                    surfaces.close("about");
+                    reject(error);
+                }
+            },
+            onClose: function () {
+                surface.frame.contentWindow?.resetDialogForgeAboutFeedback?.();
+            },
+            onActivate: function () {
+                activateModelessSurface("about");
+            }
+        };
+        const surface = surfaces.open(definition);
+        installModelessSurfaceActivation("about", surface.layer);
+    }).catch((error) => {
+        aboutPreparation = null;
+        throw error;
     });
 
-    installModelessSurfaceActivation("about", surface.layer);
-    render();
+    return aboutPreparation;
+};
+
+const preloadAboutModal = function () {
+    const prepare = () => {
+        void prepareAboutModal().catch((error) => console.error(error));
+    };
+
+    if (document.readyState === "complete") {
+        prepare();
+    }
+    else {
+        window.addEventListener("load", prepare, { once: true });
+    }
+};
+
+const openAboutModal = async function () {
+    await prepareAboutModal();
+    activateModelessSurface("about");
+    browserFrameSurfaces().show("about");
 };
 
 const openDeveloperDiagnosticsModal = function () {
@@ -3294,7 +3345,7 @@ const sharedMenuCommandHandler = createMainMenuCommandHandler({
         openSettingsModal();
     },
     showProductInfo() {
-        openAboutModal();
+        void openAboutModal().catch((error) => console.error(error));
     },
     openDeveloperDiagnostics() {
         openDeveloperDiagnosticsModal();
@@ -5188,6 +5239,7 @@ loadComposition()
         renderComposition();
         await ensureRuntime();
         await waitForBrowserAnimationFrameSettled(window);
+        preloadAboutModal();
         browserZoomAdapter.broadcast();
         await openMoodleLaunchScriptEditor();
     })

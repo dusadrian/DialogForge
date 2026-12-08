@@ -15,7 +15,8 @@ export const createAboutWindowFactory = function(
     return function(title: string): BrowserWindow {
         return new BrowserWindow({
             width: 610,
-            height: 500,
+            useContentSize: true,
+            show: false,
             resizable: false,
             minimizable: false,
             maximizable: false,

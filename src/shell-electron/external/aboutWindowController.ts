@@ -1,4 +1,4 @@
-import type { BrowserWindow } from "electron";
+import { screen, type BrowserWindow } from "electron";
 
 
 import type { AboutWindowPayload } from "../../base-app/features/about/aboutPayload";
@@ -17,6 +17,9 @@ export interface AboutWindowController {
     open(payload: AboutWindowPayload): BrowserWindow;
     refresh(payload: AboutWindowPayload): void;
 }
+
+
+const aboutHeightChannel = "about:content-height";
 
 
 const renderScript = function(payload: AboutWindowPayload): string {
@@ -74,6 +77,29 @@ export const createAboutWindowController = function(
                 pendingPayload = null;
             }
         });
+        let firstFit = true;
+        nextWindow.webContents.ipc.on(aboutHeightChannel, (event, height: number) => {
+            if (event.senderFrame !== nextWindow.webContents.mainFrame || !Number.isFinite(height) || height <= 0) {
+                return;
+            }
+            const bounds = nextWindow.getBounds();
+            const [width, currentHeight] = nextWindow.getContentSize();
+            const workArea = screen.getDisplayMatching(bounds).workArea;
+            const chromeHeight = bounds.height - currentHeight;
+            const nextHeight = Math.min(Math.ceil(height * nextWindow.webContents.getZoomFactor()),
+                workArea.height - chromeHeight);
+            if (nextHeight !== currentHeight) {
+                nextWindow.setContentSize(width, nextHeight);
+            }
+            if (firstFit) {
+                firstFit = false;
+                nextWindow.center();
+                nextWindow.show();
+            }
+            else if (bounds.y + nextHeight + chromeHeight > workArea.y + workArea.height) {
+                nextWindow.setPosition(bounds.x, workArea.y + workArea.height - nextHeight - chromeHeight);
+            }
+        });
         nextWindow.webContents.once("did-finish-load", () => {
             if (win !== nextWindow || nextWindow.isDestroyed()) {
                 return;
@@ -86,6 +112,16 @@ export const createAboutWindowController = function(
             if (queuedPayload) {
                 render(queuedPayload);
             }
+            void nextWindow.webContents.executeJavaScript(`
+                window.observeDialogForgeAboutHeight(height =>
+                    require("electron").ipcRenderer.send(${JSON.stringify(aboutHeightChannel)}, height)
+                )
+            `).catch(error => {
+                if (!nextWindow.isDestroyed()) {
+                    console.error("Could not fit the About window.", error);
+                    nextWindow.show();
+                }
+            });
         });
         void nextWindow.loadFile(options.pagePath);
 
