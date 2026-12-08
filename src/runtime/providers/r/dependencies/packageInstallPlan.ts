@@ -80,7 +80,7 @@ const requiredRepositoryExpression = function(): string {
 const createInstallPackagesCommand = function(
     packageNames: string[],
     repositoryExpression: string,
-    options: { libraryPath?: string; dependencies?: boolean } = {}
+    options: { libraryPath?: string; dependencies?: boolean; preserveNewer?: boolean } = {}
 ): string {
     const normalized = normalizePackageNames(packageNames);
 
@@ -99,13 +99,36 @@ const createInstallPackagesCommand = function(
     const setup = libraryPath ? [
         `dir.create(${JSON.stringify(libraryPath)}, recursive = TRUE, showWarnings = FALSE)`
     ] : [];
-    return setup.concat([
-        "local({",
-        `    .packages <- ${formatPackageVector(normalized)}`,
+    const checkRequestedNamespaces = options.preserveNewer ? [] : [
         "    .loaded <- intersect(.packages, base::loadedNamespaces())",
         "    if (length(.loaded)) {",
         '        stop(paste("Restart R before installing loaded packages:", paste(.loaded, collapse = ", ")))',
+        "    }"
+    ];
+    const preserveNewerPackages = options.preserveNewer ? [
+        // The update uses r-universe. Any installed version ahead of that
+        // candidate is protected regardless of the version on CRAN.
+        "    .installed <- utils::installed.packages(lib.loc = .libPaths(), noCache = TRUE)",
+        "    .exclude_newer_installed <- function(packages) {",
+        "        .newer <- vapply(packages, function(package) {",
+        '            .versions <- .installed[.installed[, "Package"] == package, "Version"]',
+        '            .candidate <- package_version(.available[package, "Version"])',
+        "            any(package_version(.versions) > .candidate)",
+        "        }, logical(1))",
+        "        if (any(.newer)) {",
+        '            message(paste("Keeping newer installed R packages:", paste(packages[.newer], collapse = ", ")))',
+        "        }",
+        "        packages[!.newer]",
         "    }",
+        "    .packages <- .exclude_newer_installed(.packages)",
+        "    if (!length(.packages)) {",
+        "        return(invisible(NULL))",
+        "    }"
+    ] : [];
+    return setup.concat([
+        "local({",
+        `    .packages <- ${formatPackageVector(normalized)}`,
+        ...checkRequestedNamespaces,
         `    .library <- ${libraryPath ? JSON.stringify(libraryPath) : ".libPaths()[[1L]]"}`,
         "    if (!dir.exists(.library) || file.access(.library, 2L) != 0L) {",
         "        stop(\"Selected R package library is not a writable directory.\")",
@@ -137,6 +160,7 @@ const createInstallPackagesCommand = function(
         "    if (length(.missing)) {",
         '        stop(paste("Requested R packages unavailable:", paste(.missing, collapse = ", ")))',
         "    }",
+        ...preserveNewerPackages,
         // R's own installer selector retains compatible installed dependencies
         // and includes missing/outdated mandatory dependencies in install order.
         "    .select_dependencies <- utils::getFromNamespace(\"getDependencies\", \"utils\")",
@@ -144,6 +168,12 @@ const createInstallPackagesCommand = function(
         "        .packages, dependencies = " + (options.dependencies ? "TRUE" : "NA") + ",",
         "        available = .available, lib = .library",
         "    )",
+        ...(options.preserveNewer ? [
+            "    .install_packages <- .exclude_newer_installed(.install_packages)",
+            "    if (!length(.install_packages)) {",
+            "        return(invisible(NULL))",
+            "    }"
+        ] : []),
         "    .loaded <- intersect(.install_packages, base::loadedNamespaces())",
         "    if (length(.loaded)) {",
         '        stop(paste("Restart R before installing loaded packages:", paste(.loaded, collapse = ", ")))',
@@ -234,7 +264,7 @@ export const createRUniverseInstallCommand = function(
     return createInstallPackagesCommand(
         packageNames,
         JSON.stringify(RUNIVERSE_PACKAGE_REPOSITORY),
-        options
+        { ...options, preserveNewer: true }
     );
 };
 
