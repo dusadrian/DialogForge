@@ -23,6 +23,7 @@ export interface RuntimeRestartCompositionOptions {
     getMainWindow(): BrowserWindow | null;
     productId: string;
     invalidateDatasetPreview(): void;
+    stopAuxiliaryProcesses(): Promise<void>;
     deferRuntimeSessionReady(): () => void;
     setRuntimeSession(snapshot: RuntimeSessionSnapshot): void;
     sendRuntimeSession(snapshot: RuntimeSessionSnapshot): void;
@@ -51,6 +52,7 @@ export const registerRuntimeRestartComposition = function(
             } catch {}
         },
         invalidateDatasetPreview: options.invalidateDatasetPreview,
+        stopAuxiliaryProcesses: options.stopAuxiliaryProcesses,
         deferRuntimeSessionReady: options.deferRuntimeSessionReady,
         setRuntimeSession: options.setRuntimeSession,
         sendRuntimeSession: options.sendRuntimeSession,

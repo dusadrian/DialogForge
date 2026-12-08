@@ -40,6 +40,7 @@ export interface RuntimeRestartControllerOptions {
     exportSavedWorkspace?(filePath: string): Promise<string>;
     removeWorkspaceFile(filePath: string): void;
     invalidateDatasetPreview(): void;
+    stopAuxiliaryProcesses?(): Promise<void>;
     deferRuntimeSessionReady?(): () => void;
     setRuntimeSession(snapshot: RuntimeSessionSnapshot): void;
     sendRuntimeSession(snapshot: RuntimeSessionSnapshot): void;
@@ -162,6 +163,10 @@ export const createRuntimeRestartController = function(
         requireCurrent();
         let snapshot: RuntimeSessionSnapshot;
         try {
+            if (options.stopAuxiliaryProcesses) {
+                await options.stopAuxiliaryProcesses();
+                requireCurrent();
+            }
             snapshot = await options.runtimeSessionManager.start();
         }
         catch (error) {

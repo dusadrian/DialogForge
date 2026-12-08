@@ -819,6 +819,7 @@ runtimeRestartComposition.registerRuntimeRestartComposition({
     },
     productId: product,
     invalidateDatasetPreview: invalidateInitialDatasetPreview,
+    stopAuxiliaryProcesses: rHelpServer.stop,
     setRuntimeSession: function (snapshot) {
         composition.runtimeSession = snapshot;
     },
