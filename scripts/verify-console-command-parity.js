@@ -299,7 +299,7 @@ const waitForConsoleReady = async function(page, timeoutMs) {
     }, undefined, { timeout: timeoutMs });
 
     const start = page.locator("#consoleToolbarStart");
-    if (await start.isEnabled()) {
+    if (await start.isVisible() && await start.isEnabled()) {
         await start.click();
     }
 
