@@ -2,7 +2,8 @@ name: Check native Live Script transport
 
 on:
   push:
-    paths:
+    branches: [main]
+    paths: &relevant-paths
       - '.github/workflows/check-live-script-transport.yml'
       - 'package*.json'
       - 'config/live-script-browser-artifact.json'
@@ -15,6 +16,9 @@ on:
       - 'tests/script-editor/**'
       - 'tests/packaging/verify-live-script-native-dependencies.js'
       - 'vendor/dialogforge-iroh/**'
+  pull_request:
+    branches: [main]
+    paths: *relevant-paths
   workflow_dispatch:
 
 permissions:

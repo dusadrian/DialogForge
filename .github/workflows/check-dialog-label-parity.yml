@@ -2,7 +2,25 @@ name: Check dialog label parity
 
 on:
   push:
+    branches: [main]
+    paths: &relevant-paths
+      - '.github/workflows/check-dialog-label-parity.yml'
+      - 'package*.json'
+      - '.npmrc'
+      - 'tsconfig.json'
+      - 'src/dialog-runtime/**'
+      - 'src/base-app/pages/dialogBuilder.*'
+      - 'src/base-app/pages/shared/**'
+      - 'src/base-app/i18n/**'
+      - 'src/core/i18n/**'
+      - 'src/assets/fonts/**'
+      - 'scripts/check-dialog-label-parity.js'
+      - 'scripts/rendered-element-anchoring-acceptance.js'
+      - 'tests/fixtures/dialog-label-parity.json'
+      - 'vendor/dialogcreator-renderer-*.tgz'
   pull_request:
+    branches: [main]
+    paths: *relevant-paths
   workflow_dispatch:
 
 permissions:

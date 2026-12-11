@@ -253,6 +253,7 @@ runs:
       uses: actions/upload-artifact@v4
       with:
         name: signed-product-windows
+        retention-days: 7
         path: |
           external-product/build/output/*.exe
           external-product/build/output/*.exe.blockmap

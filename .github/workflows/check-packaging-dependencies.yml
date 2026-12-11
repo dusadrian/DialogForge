@@ -2,7 +2,17 @@ name: Check packaging dependencies
 
 on:
   push:
+    branches: [main]
+    paths: &relevant-paths
+      - '.github/workflows/check-packaging-dependencies.yml'
+      - 'package*.json'
+      - '.npmrc'
+      - '.github/actions/package-product/**'
+      - 'scripts/check-packaging-*.js'
+      - 'vendor/**'
   pull_request:
+    branches: [main]
+    paths: *relevant-paths
   workflow_dispatch:
 
 permissions:

@@ -2,7 +2,45 @@ name: Check native dataset-to-dialog workflow
 
 on:
   push:
+    branches: [main]
+    paths: &relevant-paths
+      - '.github/workflows/check-native-dataset-dialog.yml'
+      - 'package*.json'
+      - '.npmrc'
+      - 'tsconfig*.json'
+      - 'config/**'
+      - 'vendor/**'
+      - 'scripts/build-*.js'
+      - 'scripts/copy-static.js'
+      - 'scripts/electron-main.js'
+      - 'scripts/generate-core-sdk.js'
+      - 'scripts/native-r-helper-artifacts.js'
+      - 'scripts/nativeIrohBinding.js'
+      - 'scripts/verify-dataset-metadata-cache.js'
+      - 'src/core/**'
+      - 'src/dataset-editor/**'
+      - 'src/dialog-runtime/**'
+      - 'src/runtime/**'
+      - 'src/shell-electron/**'
+      - 'src/base-app/bootstrap/**'
+      - 'src/base-app/dialogs/**'
+      - 'src/base-app/features/dataset-editor/**'
+      - 'src/base-app/features/dialog-host/**'
+      - 'src/base-app/features/import-panel/**'
+      - 'src/base-app/features/main-window/**'
+      - 'src/base-app/features/menu-commands/**'
+      - 'src/base-app/features/workspace-pane/**'
+      - 'src/base-app/i18n/**'
+      - 'src/base-app/menu/**'
+      - 'src/base-app/modules/dataset*'
+      - 'src/base-app/pages/datasetEditor.html'
+      - 'src/base-app/pages/dialogBuilder.*'
+      - 'src/base-app/pages/main.*'
+      - 'src/base-app/pages/shared/**'
+      - 'src/base-app/settings/**'
   pull_request:
+    branches: [main]
+    paths: *relevant-paths
   workflow_dispatch:
 
 permissions:

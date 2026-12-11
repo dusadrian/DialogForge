@@ -2,7 +2,50 @@ name: Check console command parity
 
 on:
   push:
+    branches: [main]
+    paths: &relevant-paths
+      - '.github/workflows/check-console-command-parity.yml'
+      - 'package*.json'
+      - '.npmrc'
+      - 'tsconfig*.json'
+      - 'config/**'
+      - 'vendor/**'
+      - 'scripts/build-*.js'
+      - 'scripts/copy-static.js'
+      - 'scripts/electron-main.js'
+      - 'scripts/generate-core-sdk.js'
+      - 'scripts/native-r-helper-artifacts.js'
+      - 'scripts/nativeIrohBinding.js'
+      - 'scripts/package-product-if-requested.js'
+      - 'scripts/verify-dataset-metadata-cache.js'
+      - 'src/console/**'
+      - 'src/core/**'
+      - 'src/runtime/**'
+      - 'src/shell-electron/**'
+      - 'src/shell-web/**'
+      - 'src/base-app/bootstrap/**'
+      - 'src/base-app/features/main-window/**'
+      - 'src/base-app/features/menu-commands/**'
+      - 'src/base-app/features/workspace-pane/**'
+      - 'src/base-app/i18n/**'
+      - 'src/base-app/menu/**'
+      - 'src/base-app/pages/main.*'
+      - 'src/base-app/pages/shared/**'
+      - 'src/base-app/settings/**'
+      - 'scripts/check-console-*'
+      - 'scripts/check-main-startup-runtime-readiness.js'
+      - 'scripts/check-r-runtime-command-interrupt.js'
+      - 'scripts/check-runtime-control-interrupt-envelope.R'
+      - 'scripts/check-workspace-package-attachment.R'
+      - 'scripts/verify-console-command-parity.js'
+      - 'scripts/webr-regression-package-library.js'
+      - 'scripts/web-package-library-profiles.js'
+      - 'scripts/fixtures/**'
+      - 'tests/electron/product-launch.js'
+      - 'tests/support/**'
   pull_request:
+    branches: [main]
+    paths: *relevant-paths
   workflow_dispatch:
 
 permissions:
