@@ -27,6 +27,7 @@ export interface MainWindowZoomController {
     applyZoomFactor(value: unknown): void;
     handleMenuCommand(item: { role?: unknown }): boolean;
     bindShortcuts(win: BrowserWindow): void;
+    trackWindowZoom(win: BrowserWindow, onZoom: (factor: number) => void): void;
 }
 
 
@@ -46,6 +47,7 @@ const fontShortcutAction = function(input: Input): ZoomShortcutAction | null {
 export const createMainWindowZoomController = function(
     options: MainWindowZoomControllerOptions
 ): MainWindowZoomController {
+    const onWindowZoom = new WeakMap<BrowserWindow, (factor: number) => void>();
     const notifyWindow = function(win: BrowserWindow): void {
         if (win.isDestroyed()) {
             return;
@@ -54,6 +56,7 @@ export const createMainWindowZoomController = function(
         try {
             const zoomFactor = zoomState.readZoomFactor();
             win.webContents.setZoomFactor(zoomFactor);
+            onWindowZoom.get(win)?.(zoomFactor);
             win.webContents.send(
                 shellWindowEventChannels.mainZoomFactor,
                 { zoomFactor }
@@ -92,6 +95,9 @@ export const createMainWindowZoomController = function(
 
             zoomState.execute(action);
             return true;
+        },
+        trackWindowZoom: function(win, onZoom): void {
+            onWindowZoom.set(win, onZoom);
         },
         bindShortcuts: function(win: BrowserWindow): void {
             win.webContents.on(

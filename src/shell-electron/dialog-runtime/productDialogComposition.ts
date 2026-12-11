@@ -59,6 +59,8 @@ export interface ProductDialogCompositionOptions {
     runtimeSessionManager: RuntimeSessionManager;
     findDefinition(dialogId: string): DialogDefinition | undefined;
     getParentWindow(): BrowserWindow | null;
+    getZoomFactor(): number;
+    trackWindowZoom(window: BrowserWindow, onZoom: (factor: number) => void): void;
     publishCommand(command: string): void;
     getLocale(): string;
     prepareDialog?(
@@ -116,6 +118,8 @@ export const createProductDialogComposition = function(
             options.runtimeSessionManager.getWorkspaceSnapshot()
         ),
         getParentWindow: options.getParentWindow,
+        getZoomFactor: options.getZoomFactor,
+        trackWindowZoom: options.trackWindowZoom,
         windowClosed: events.windowClosed,
         prepareDialog: options.prepareDialog
     });

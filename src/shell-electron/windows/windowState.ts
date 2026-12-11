@@ -24,10 +24,11 @@ type WindowStateMap = Record<string, StoredWindowState>;
 type WindowStateOptions = {
     persistPosition?: boolean;
     persistSize?: boolean;
+    readSize?(): { width: number; height: number };
 };
 
 
-const defaultOptions: Required<WindowStateOptions> = {
+const defaultOptions: Required<Pick<WindowStateOptions, "persistPosition" | "persistSize">> = {
     persistPosition: true,
     persistSize: true
 };
@@ -121,7 +122,7 @@ const getStoredWindowState = function(
     settingsPath: string,
     key: string,
     defaults: { width: number; height: number },
-    options: Required<WindowStateOptions>
+    options: typeof defaultOptions
 ): StoredWindowState | null {
     const entry = getWindowStateMap(settingsPath)[key];
 
@@ -129,11 +130,11 @@ const getStoredWindowState = function(
         return null;
     }
 
-    const width = options.persistSize && isFiniteNumber(entry.width) && entry.width > 200
-        ? Math.round(entry.width)
+    const width = options.persistSize && isFiniteNumber(entry.width) && entry.width >= 200
+        ? entry.width
         : Math.round(defaults.width);
-    const height = options.persistSize && isFiniteNumber(entry.height) && entry.height > 120
-        ? Math.round(entry.height)
+    const height = options.persistSize && isFiniteNumber(entry.height) && entry.height >= 120
+        ? entry.height
         : Math.round(defaults.height);
     const next: StoredWindowState = {
         width,
@@ -209,8 +210,9 @@ export const wireWindowStatePersistence = function(
             };
 
             if (options.persistSize) {
-                next.width = Math.round(bounds.width);
-                next.height = Math.round(bounds.height);
+                const size = options.readSize?.() || bounds;
+                next.width = size.width;
+                next.height = size.height;
             }
 
             if (options.persistPosition && canRestorePosition()) {

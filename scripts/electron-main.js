@@ -675,6 +675,8 @@ productDialogComposition = productDialogCompositionModule.createProductDialogCom
     nativeWindowIconPath: composition.nativeWindowIconPath || undefined,
     runtimeSessionManager,
     findDefinition: findProductDialogDefinition,
+    getZoomFactor: mainWindowZoomController.getZoomFactor,
+    trackWindowZoom: mainWindowZoomController.trackWindowZoom,
     getParentWindow: function () {
         return mainWindow;
     },

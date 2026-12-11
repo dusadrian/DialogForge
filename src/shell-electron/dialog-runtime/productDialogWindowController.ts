@@ -7,6 +7,8 @@ import {
     applySavedWindowState,
     wireWindowStatePersistence
 } from "../windows/windowState";
+import { readDialogContentSize } from "../../base-app/features/dialog-host/dialogContentSize";
+import { trackProductDialogWindowGeometry } from "./productDialogWindowGeometry";
 import type {
     ProductDialogWindowRegistry
 } from "../../dialog-runtime/dialog-builder/productDialogWindowRegistry";
@@ -45,6 +47,8 @@ export interface ProductDialogWindowControllerOptions<WorkspaceSource> {
     getActiveDatasetName(): string;
     getSessionScope?(): unknown;
     getParentWindow(): BrowserWindow | null;
+    getZoomFactor(): number;
+    trackWindowZoom(window: BrowserWindow, onZoom: (factor: number) => void): void;
     windowClosed(dialogId: string): void;
     prepareDialog?(
         dialogId: string,
@@ -55,6 +59,7 @@ export interface ProductDialogWindowControllerOptions<WorkspaceSource> {
 
 export interface ProductDialogWindowController<WorkspaceSource> {
     open(dialogId: string): BrowserWindow;
+    setToolbarHeight(window: BrowserWindow, height: number): void;
     prepareOpen(dialogId: string): Promise<ProductDialogOpenReadiness>;
     refreshWorkspaceData(
         dialogId?: string,
@@ -112,6 +117,7 @@ const readGrowingElementSize = function(
 export const createProductDialogWindowController = function<WorkspaceSource>(
     options: ProductDialogWindowControllerOptions<WorkspaceSource>
 ): ProductDialogWindowController<WorkspaceSource> {
+    const geometries = new WeakMap<BrowserWindow, ReturnType<typeof trackProductDialogWindowGeometry>>();
     const sendWorkspaceData = function(
         workspaceData: unknown,
         dialogId = ""
@@ -192,14 +198,8 @@ export const createProductDialogWindowController = function<WorkspaceSource>(
             && typeof runtimeDialog.properties === "object"
                 ? runtimeDialog.properties
                 : {};
-        const width = Math.max(
-            200,
-            Math.round(Number(properties.width) || 640)
-        );
-        const height = Math.max(
-            120,
-            Math.round(Number(properties.height) || 480)
-        );
+        const authoredSize = readDialogContentSize(properties);
+        const zoom = options.getZoomFactor();
         const resizable = properties.resizable === true;
         const preserveAspectRatio = properties.preserveAspectRatio === true;
         const settingsPath = path.join(
@@ -212,8 +212,7 @@ export const createProductDialogWindowController = function<WorkspaceSource>(
             `${options.productId}.dialog.${dialogId}`;
         const parent = options.getParentWindow();
         const baseOptions: BrowserWindowConstructorOptions = {
-            width,
-            height,
+            ...authoredSize,
             useContentSize: true,
             resizable,
             show: false,
@@ -224,6 +223,7 @@ export const createProductDialogWindowController = function<WorkspaceSource>(
             backgroundColor: "#ffffff",
             icon: options.nativeWindowIconPath || undefined,
             webPreferences: {
+                zoomFactor: zoom,
                 contextIsolation: false,
                 nodeIntegration: true,
                 preload: path.join(
@@ -237,32 +237,27 @@ export const createProductDialogWindowController = function<WorkspaceSource>(
             windowKey,
             baseOptions,
             {
-                persistSize: false
+                persistSize: resizable
             }
         );
-        const window = new BrowserWindow(windowOptions);
-
-        if (resizable) {
-            // The authored size is the floor. Reading it back from the window
-            // keeps the frame decorations out of the useContentSize maths.
-            const [openedWidth, openedHeight] = window.getSize();
-
-            window.setMinimumSize(openedWidth, openedHeight);
-
-            if (preserveAspectRatio) {
-                const growing = readGrowingElementSize(runtimeDialog);
-
-                if (growing) {
-                    window.setAspectRatio(growing.width / growing.height, {
-                        width: width - growing.width,
-                        height: height - growing.height
-                    });
-                }
-                else {
-                    window.setAspectRatio(width / height);
-                }
-            }
-        }
+        const savedSize = {
+            width: Math.max(authoredSize.width, windowOptions.width ?? authoredSize.width),
+            height: Math.max(authoredSize.height, windowOptions.height ?? authoredSize.height)
+        };
+        // Create the native frame at its authored size so restoration can apply
+        // the display limits before showing a zoomed or manually enlarged window.
+        const window = new BrowserWindow({ ...windowOptions, ...authoredSize });
+        const geometry = trackProductDialogWindowGeometry(window, {
+            authoredSize,
+            savedSize,
+            zoom,
+            resizable,
+            aspectTarget: preserveAspectRatio
+                ? readGrowingElementSize(runtimeDialog) || authoredSize
+                : undefined
+        });
+        geometries.set(window, geometry);
+        options.trackWindowZoom(window, geometry.setZoom);
 
         options.windows.register(dialogId, window);
         const isCurrentDialogTarget = captureProductDialogWorkspaceTarget(
@@ -273,7 +268,8 @@ export const createProductDialogWindowController = function<WorkspaceSource>(
             settingsPath,
             windowKey,
             {
-                persistSize: false
+                persistSize: resizable,
+                readSize: geometry.readSize
             }
         );
         window.setMenu(null);
@@ -312,6 +308,9 @@ export const createProductDialogWindowController = function<WorkspaceSource>(
 
     return {
         open,
+        setToolbarHeight: function(window, height): void {
+            geometries.get(window)?.setToolbarHeight(height);
+        },
         prepareOpen,
         refreshWorkspaceData,
         refreshLanguage: async function(): Promise<void> {

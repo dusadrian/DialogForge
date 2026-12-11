@@ -144,6 +144,10 @@ export const writeUserSettings = function(paths: SettingsStoragePaths, payload: 
         stripProfileOwnedKeys(payload)
     );
 
+    if (existing.windowStates) {
+        next.windowStates = existing.windowStates;
+    }
+
     fs.mkdirSync(path.dirname(paths.userSettingsPath), { recursive: true });
     fs.writeFileSync(paths.userSettingsPath, JSON.stringify(next, null, 2), "utf8");
 
