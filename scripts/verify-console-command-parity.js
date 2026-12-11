@@ -413,6 +413,7 @@ const runNative = async function(options, report, temporaryRoot) {
         if (page && !page.isClosed() && child?.exitCode === null && child.signalCode === null) {
             report.native.consoleDiagnostics = await page.evaluate(() => ({
                 status: document.getElementById("consoleStatus")?.textContent?.trim(),
+                startupMessage: document.getElementById("consoleCoverMessage")?.textContent?.trim(),
                 transcript: document.getElementById("consoleTerminal")?.innerText.slice(-3000)
             })).catch(() => null);
             report.native.rendererErrors = failures;
