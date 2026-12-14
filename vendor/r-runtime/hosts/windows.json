@@ -1,12 +1,13 @@
 {
     "format": 1,
     "headers": "R 4.6.1 x64 UCRT",
-    "compiler": "x86_64-w64-mingw32-gcc (GCC) 16.2.0",
-    "sha256": "6bcdb68b319fcd9171c89c257b1eed06770f71b5ee6a69772c095e8c34f8d346",
+    "compiler": "LLVM-MinGW 20261202 UCRT, Clang 23.1.7 (x86_64-w64-windows-gnu)",
+    "sha256": "343a52ae12bf3309604bda027719a6387062d3382bd86b34e7e85503218a4470",
     "sources": {
         "src/runtime/providers/r/native/windows/host.c": "a534ba732e83dce66e4998adc06a99a34080eeff8c854541d5fa632b517e95e3",
         "src/runtime/providers/r/native/dialogforgeruntime/src/console-host.h": "b3d6dcccd80c0f37016f1224e4382b1986588f4b1c7f4e63f79ce36aa4988e29",
         "src/runtime/providers/r/native/dialogforgeruntime/src/windows-console-host.rc": "992caf620f982c489c29043a8343d2289fd214a80da5c2f0711f720149f97902",
-        "src/runtime/providers/r/native/dialogforgeruntime/src/windows-console-host.manifest": "1b062da11ac154cc689d648da5e6b07168b4fafc44fae64f76121d8a43eb7112"
+        "src/runtime/providers/r/native/dialogforgeruntime/src/windows-console-host.manifest": "1b062da11ac154cc689d648da5e6b07168b4fafc44fae64f76121d8a43eb7112",
+        "scripts/build-windows-r-console.sh": "215aeba1c49e73ea059006b473d2acd3dafbda21e19b1a30b7f47a8e3235ef47"
     }
 }

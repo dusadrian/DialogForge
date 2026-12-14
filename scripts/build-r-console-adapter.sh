@@ -32,7 +32,8 @@ case "$target" in
         cc -shared -fPIC "$@" -o "$output/dialogforgeruntime.so" ;;
     win32-x64)
         : "${R_DLL:?Supply the Windows x64 R.dll import library or DLL}"
-        x86_64-w64-mingw32-gcc -shared -mcrtdll=ucrt -Wl,--no-insert-timestamp,--image-base,0x2b4560000 -s \
+        "${LLVM_MINGW_ROOT:?Use the Windows build workspace}/bin/x86_64-w64-mingw32-clang" \
+            -shared -Wl,--no-insert-timestamp,--image-base,0x2b4560000 -s \
             "$@" "$R_DLL" -o "$output/dialogforgeruntime.dll" ;;
     *) echo "Unknown target $target" >&2; exit 1 ;;
 esac

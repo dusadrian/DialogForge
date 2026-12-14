@@ -21,8 +21,14 @@ const {
     validateI18nDirectory
 } = require("../src/base-app/bootstrap/productAssetValidation");
 const {
-    packagedRuntimeDependencies
+    packagedRuntimeDependencies,
+    packagedRuntimeDependenciesFor
 } = require("./packagedRuntimeDependencies");
+const {
+    isMacWindowsBuild,
+    stageWindowsCrossRuntime,
+    windowsCrossRuntimeFilePatterns
+} = require("./windows-cross-runtime");
 const distDir = path.resolve(
     process.env.DIALOGFORGE_DIST_DIR || path.resolve(__dirname, "..")
 );
@@ -177,6 +183,10 @@ const createBuildConfigPath = function (productBuildConfig, stagedProductPath, s
         ...baseExtraResources,
         ...productExtraResources
     ];
+
+    if (isMacWindowsBuild(selection)) {
+        mergedBuild.files = [...mergedBuild.files, ...windowsCrossRuntimeFilePatterns(arch)];
+    }
 
     // An explicit architecture must also reach the configured AppImage
     // target. Otherwise builder adds default targets for the new CPU and
@@ -489,8 +499,11 @@ const iconConfig = function (iconBasePath) {
         `--config.linux.icon=${iconBasePath}.png`
     ];
 };
-const assertPackagedRuntimeDependencies = function () {
-    const missing = packagedRuntimeDependencies.filter((packageName) => {
+const assertPackagedRuntimeDependencies = function (selection) {
+    const dependencies = isMacWindowsBuild(selection)
+        ? packagedRuntimeDependenciesFor("win32", selection.arch)
+        : packagedRuntimeDependencies;
+    const missing = dependencies.filter((packageName) => {
         return !fs.existsSync(path.join(distDir, "node_modules", packageName, "package.json"));
     });
     if (missing.length > 0) {
@@ -624,6 +637,10 @@ const stageProductForPackaging = function (location, profile) {
 };
 const main = function () {
     const selection = parseArgs();
+    const crossBuild = isMacWindowsBuild(selection);
+    if (crossBuild && selection.sign) {
+        throw new Error("Use the Windows signing workflow to sign a Mac cross-build.");
+    }
     const location = resolveProductLocation(projectRoot, "base", selection.productPath);
     const profile = selection.profile || (selection.stageOnly ? "development" : "release");
     const stagedProductPath = stageProductForPackaging(location, profile);
@@ -678,7 +695,10 @@ const main = function () {
     if (selection.stageOnly) {
         return;
     }
-    assertPackagedRuntimeDependencies();
+    if (crossBuild) {
+        stageWindowsCrossRuntime(sourceRoot, distDir, selection.arch);
+    }
+    assertPackagedRuntimeDependencies(selection);
     cleanPlatformOutput(outputDir, selection.platform);
     try {
         const builderArgs = [
@@ -712,6 +732,7 @@ const main = function () {
         }
         const result = spawnSync(process.execPath, [electronBuilderBinary(), ...builderArgs], {
             cwd: distDir,
+            env: crossBuild ? { ...process.env, CSC_IDENTITY_AUTO_DISCOVERY: "false" } : process.env,
             stdio: "inherit"
         });
         if (result.error) {
