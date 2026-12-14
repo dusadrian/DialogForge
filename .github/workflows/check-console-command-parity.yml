@@ -104,6 +104,24 @@ jobs:
       - run: node scripts/check-r-console-adapters.js
       - run: node scripts/check-windows-runtime-host-selection.js
       - run: npm run test:console:installed
+      - name: Compare stock Rterm and callback reads
+        if: runner.os == 'Windows'
+        run: node scripts/check-windows-console-read.js
+      - name: Compare the Positron Ark kernel on the same R installation
+        if: runner.os == 'Windows' && inputs.windows_only
+        shell: pwsh
+        run: |
+          $archive = "$env:RUNNER_TEMP/ark.zip"
+          Invoke-WebRequest https://github.com/posit-dev/ark/releases/download/0.1.252/ark-0.1.252-windows-x64.zip -OutFile $archive
+          if ((Get-FileHash $archive).Hash -ne 'a6c2c6ae931d0dd5e1f771243bf3df4f86968462bbd8e08ceeba7f2e53567e58') {
+              throw "Unexpected Ark archive"
+          }
+          Expand-Archive $archive "$env:RUNNER_TEMP/ark"
+          $ark = (Get-ChildItem "$env:RUNNER_TEMP/ark" -Recurse -Filter ark.exe | Select-Object -First 1).FullName
+          python -m pip install 'jupyter-client>=8,<9'
+          $env:R_HOME = (Rscript --vanilla -e 'cat(R.home())')
+          $env:PATH = "$env:R_HOME/bin/x64;$env:PATH"
+          python scripts/check-ark-console.py $ark
       - name: Exercise the rendered native console
         shell: bash
         run: |
