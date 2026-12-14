@@ -5,6 +5,10 @@ on:
   pull_request:
   workflow_dispatch:
     inputs:
+      intel_only:
+        description: Exercise installed R on Intel macOS only
+        type: boolean
+        default: false
       windows_probes:
         description: Probe additional Windows R versions with the supplied host and adapter
         type: boolean
@@ -23,7 +27,7 @@ permissions:
 
 jobs:
   console-command-parity:
-    if: ${{ !inputs.windows_only && !inputs.windows_products && !inputs.windows_probes }}
+    if: ${{ !inputs.intel_only && !inputs.windows_only && !inputs.windows_products && !inputs.windows_probes }}
     name: Console command parity (R ${{ matrix.r }} and WebR)
     strategy:
       fail-fast: false
@@ -75,7 +79,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(inputs.windows_only && '["windows-2025"]' || '["windows-2025","macos-15","macos-15-intel","ubuntu-24.04","ubuntu-24.04-arm"]') }}
+        os: ${{ fromJSON(inputs.intel_only && '["macos-15-intel"]' || inputs.windows_only && '["windows-2025"]' || '["windows-2025","macos-15","macos-15-intel","ubuntu-24.04","ubuntu-24.04-arm"]') }}
         r: ['4.5.3', '4.6.1', 'release']
     runs-on: ${{ matrix.os }}
     env:
@@ -138,6 +142,20 @@ jobs:
           display=()
           if [[ "$RUNNER_OS" == Linux ]]; then display=(xvfb-run -a); fi
           "${display[@]}" node scripts/verify-console-command-parity.js --host native --timeout-ms 30000
+      - name: Inspect Intel Electron termination
+        if: failure() && matrix.os == 'macos-15-intel'
+        run: |
+          sleep 5
+          python3 - <<'PYTHON'
+          import json, pathlib
+          for report in (pathlib.Path.home() / "Library/Logs/DiagnosticReports").glob("Electron*.ips"):
+              data = json.loads(report.read_text().split("\n", 1)[1])
+              print(report.name, data.get("exception"), data.get("termination"))
+              for thread in data.get("threads", []):
+                  if thread.get("triggered"):
+                      for frame in thread.get("frames", [])[:24]:
+                          print(frame.get("symbol", frame.get("imageOffset")))
+          PYTHON
       - name: Compare stock Rterm and callback reads
         if: runner.os == 'Windows'
         run: node scripts/check-windows-console-read.js
