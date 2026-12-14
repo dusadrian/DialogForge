@@ -318,6 +318,7 @@ const verifyInstalledR = async function(page, timeoutMs) {
     const expected = process.env.DIALOGFORGE_EXPECT_R_VERSION;
     const commands = [
         '.df_console_pid <- Sys.getpid()',
+        'cat("Selected", R.home(), as.character(getRversion()), "\\n")',
         'stopifnot(identical(normalizePath(R.home()),normalizePath(Sys.getenv("DIALOGFORGE_EXPECT_R_HOME"))))',
         'stopifnot(!("dialogforgeruntime" %in% loadedNamespaces()))'
     ];

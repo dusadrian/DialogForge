@@ -35,6 +35,12 @@ function Test-InstalledConsole($version, $stage) {
     if ($stage -eq "automatic") {
         Remove-Item Env:DIALOGFORGE_R_BINARY, Env:DIALOGFORGE_RSCRIPT_BINARY
         $env:PATH = "$env:RUNNER_TEMP\R-4.5.3\bin\x64;$folder\bin\x64;$env:PATH"
+        Get-ChildItem "$env:ProgramFiles\R" -ErrorAction SilentlyContinue | Select-Object Name
+        foreach ($candidate in (where.exe Rterm.exe)) {
+            Write-Host "Automatic discovery candidate $candidate"
+            & $candidate --version
+        }
+        node -e 'require("./dist/src/runtime/providers/r/session/rBinaryDiscovery").findLatestInstalledRBinary("R").then(console.log)'
     }
     $env:DIALOGFORGE_EXPECT_R_HOME = $folder
     $env:DIALOGFORGE_EXPECT_R_VERSION = $version

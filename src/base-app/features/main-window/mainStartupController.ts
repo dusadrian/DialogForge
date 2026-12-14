@@ -232,25 +232,30 @@ export const createMainStartupController = function(
                 setBootStage("ready");
                 bindings.markReady();
 
-                requestAnimationFrame(function(): void {
-                    try {
+                // Late startup focus must yield to a user choosing another
+                // control or starting a transcript selection.
+                const pendingFocus = new AbortController();
+                const stopFocusing = () => pendingFocus.abort();
+                if (typeof document !== "undefined") {
+                    const options = { capture: true, signal: pendingFocus.signal };
+                    document.addEventListener("pointerdown", stopFocusing, options);
+                    document.addEventListener("keydown", stopFocusing, options);
+                }
+
+                const restoreFocus = function(): void {
+                    if (!pendingFocus.signal.aborted) {
                         bindings.focusVisibleCommandInput();
                     }
-                    catch {}
-                });
-
+                };
+                requestAnimationFrame(restoreFocus);
+                setTimeout(restoreFocus, 250);
                 setTimeout(function(): void {
                     try {
-                        bindings.focusVisibleCommandInput();
+                        restoreFocus();
                     }
-                    catch {}
-                }, 250);
-
-                setTimeout(function(): void {
-                    try {
-                        bindings.focusVisibleCommandInput();
+                    finally {
+                        stopFocusing();
                     }
-                    catch {}
                 }, 1000);
             };
 

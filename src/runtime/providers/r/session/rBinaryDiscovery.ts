@@ -532,12 +532,14 @@ export const findLatestInstalledRBinary = async function(
             ? [...macFrameworkCandidates(kind), ...macCellarCandidates(kind)]
             : collectLinuxOptExecutableCandidates(kind);
 
+    // For equal versions prefer the Windows PATH installation over a
+    // second system copy that may have a different package library.
+    if (platform === "win32") {
+        return bestCandidate([...fromPath, ...installed], kind, platform);
+    }
+
     return bestCandidate(
-        [
-            ...installed,
-            ...fromPath,
-            ...unixFallbackCandidates(kind, platform)
-        ],
+        [...installed, ...fromPath, ...unixFallbackCandidates(kind, platform)],
         kind,
         platform
     );
