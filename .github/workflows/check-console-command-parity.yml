@@ -132,6 +132,7 @@ jobs:
       - name: Exercise the rendered native console
         shell: bash
         run: |
+          if [[ "$RUNNER_OS" == macOS && "$RUNNER_ARCH" == X64 ]]; then export DEBUG=pw:browser; fi
           display=()
           if [[ "$RUNNER_OS" == Linux ]]; then display=(xvfb-run -a); fi
           "${display[@]}" node scripts/verify-console-command-parity.js --host native --timeout-ms 30000

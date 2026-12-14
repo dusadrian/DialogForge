@@ -350,6 +350,7 @@ const verifyInstalledR = async function(page, timeoutMs) {
 
 const runNative = async function(options, report, temporaryRoot) {
     let app;
+    let child;
     let page;
     let primaryFailure;
     const failures = [];
@@ -359,6 +360,11 @@ const runNative = async function(options, report, temporaryRoot) {
             path.join(options.distDir, "scripts/electron-main.js"),
             "--product", "base", "--runtime", "r"
         ];
+
+    if (process.env.GITHUB_ACTIONS && process.platform === "darwin" && process.arch === "x64") {
+        // Use software rendering on the hosted Intel Mac's virtual display.
+        args.push("--disable-gpu");
+    }
 
     report.native = {
         executable: options.electronApp || require("electron"),
@@ -379,7 +385,7 @@ const runNative = async function(options, report, temporaryRoot) {
                 DIALOGFORGE_TEST_USER_DATA_PATH: path.join(temporaryRoot, "native-profile")
             }
         });
-        const child = app.process();
+        child = app.process();
         assert.ok(child && child.exitCode === null && child.signalCode === null,
             "The task-owned Electron process must be live before UI control.");
         page = await findMainWindowPage(app, options.timeoutMs);
@@ -455,7 +461,9 @@ const runNative = async function(options, report, temporaryRoot) {
     }
     catch (error) {
         primaryFailure = error;
-        const child = app?.process();
+        if (child && (child.exitCode !== null || child.signalCode !== null)) {
+            console.error("Electron stopped during console acceptance", child.exitCode, child.signalCode);
+        }
         if (page && !page.isClosed() && child?.exitCode === null && child.signalCode === null) {
             report.native.consoleDiagnostics = await page.evaluate(() => ({
                 status: document.getElementById("consoleStatus")?.textContent?.trim(),
@@ -476,7 +484,6 @@ const runNative = async function(options, report, temporaryRoot) {
     }
     finally {
         if (app) {
-            const child = app.process();
             let owned = [];
             if (child && child.exitCode === null && child.signalCode === null) {
                 try {
