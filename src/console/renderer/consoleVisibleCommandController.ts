@@ -212,9 +212,12 @@ export const createConsoleVisibleCommandController = function(
         },
         recordActiveSubmission,
         recordSubmittedCommand: function(text: string, source: string): void {
-            if (!recordActiveSubmission(text, source)) {
-                options.recordHistory(text);
+            // The editor owns the complete submission. Individual chunk echoes
+            // can arrive after the command receipt has cleared activeCommand.
+            if (recordActiveSubmission(text, source) || source === "base-app.visible-command") {
+                return;
             }
+            options.recordHistory(text);
         },
         executeWithReceipt,
         executeText: async function(rawText, source): Promise<"ok" | void> {

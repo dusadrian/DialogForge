@@ -377,7 +377,35 @@ const checkSingleLineSubmission = async function() {
 };
 
 
+const checkLateConsoleEcho = async function() {
+    const fixture = createSubmissionFixture({
+        planDuringExecution: () => true,
+        executeCommand(request, sequence) {
+            return {
+                ...successfulReceipt(request, sequence),
+                inputPlan: { state: "complete", ends: [1, 2] }
+            };
+        }
+    });
+    const source = "base-app.visible-command";
+    const lines = ["history_parity_value <- 17L", "history_parity_value"];
+    const text = lines.join("\n");
+    const receipt = await fixture.controller.executeWithReceipt(text, source, true);
+    assert.equal(receipt.accepted, true);
+    assert.deepEqual(fixture.history, [text]);
+
+    // Renderer delivery may follow completion of the corresponding IPC request.
+    for (const line of lines) {
+        fixture.controller.recordSubmittedCommand(line, source);
+    }
+    assert.deepEqual(fixture.history, [text], "Late echoes must preserve the full history entry.");
+    fixture.controller.recordSubmittedCommand(lines[1], "script.fixture");
+    assert.deepEqual(fixture.history, [text, lines[1]], "Identical independent script input still counts.");
+};
+
+
 const main = async function() {
+    await checkLateConsoleEcho();
     await checkSingleLineSubmission();
     await checkCompleteCommands();
     await checkMultilineCall();
