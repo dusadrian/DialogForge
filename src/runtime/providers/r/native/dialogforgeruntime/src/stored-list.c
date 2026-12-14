@@ -1,7 +1,7 @@
 #define R_NO_REMAP
 #include <R.h>
 #include <Rinternals.h>
-#include <Rversion.h>
+#include "inspection.h"
 #include <string.h>
 
 typedef struct {
@@ -9,7 +9,6 @@ typedef struct {
     SEXP classes;
 } StoredListAttributes;
 
-#if R_VERSION >= R_Version(4, 6, 0)
 static SEXP read_stored_list_attribute(SEXP name, SEXP value, void *data)
 {
     StoredListAttributes *attributes = data;
@@ -21,7 +20,6 @@ static SEXP read_stored_list_attribute(SEXP name, SEXP value, void *data)
     }
     return NULL;
 }
-#endif
 
 /* Shallow member discovery. Never dispatch names/[[ methods or visit contents. */
 SEXP df_stored_list_fields(SEXP value, SEXP name)
@@ -47,18 +45,7 @@ SEXP df_stored_list_fields(SEXP value, SEXP name)
         return result;
     }
     StoredListAttributes attributes = { R_NilValue, R_NilValue };
-#if R_VERSION >= R_Version(4, 6, 0)
-    R_mapAttrib(value, read_stored_list_attribute, &attributes);
-#else
-    for (SEXP attribute = ATTRIB(value); attribute != R_NilValue; attribute = CDR(attribute)) {
-        if (TAG(attribute) == R_NamesSymbol) {
-            attributes.names = CAR(attribute);
-        }
-        else if (TAG(attribute) == R_ClassSymbol) {
-            attributes.classes = CAR(attribute);
-        }
-    }
-#endif
+    df_visit_attributes(value, read_stored_list_attribute, &attributes);
     SEXP classes = attributes.classes;
     const char *kind = "list";
     if (classes != R_NilValue) {

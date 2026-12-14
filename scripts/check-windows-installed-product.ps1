@@ -83,3 +83,32 @@ Rename-Item "$env:RUNNER_TEMP\R-4.6.1" "original-unavailable"
 Rename-Item "$env:RUNNER_TEMP\R-4.6.2\include" "headers-unavailable"
 Test-InstalledConsole "4.6.2" "headerless"
 Test-InstalledConsole "4.6.2" "automatic"
+
+# Exercise the installed console without compilers, headers, ambient R or
+# external network access. Keep loopback available to the console and Help.
+$originalPath = $env:PATH
+$nodeDir = Split-Path (Get-Command node.exe).Source
+$bin = "$env:RUNNER_TEMP\R-4.6.2\bin\x64"
+$rules = @()
+try {
+    foreach ($program in @($app, "$runtime\hosts\win32-x64\dialogforge-r-host.exe",
+            "$bin\Rterm.exe", "$bin\Rscript.exe", "$bin\R.exe")) {
+        $rules += New-NetFirewallRule -DisplayName "Offline $Product $program" -Program $program `
+            -Direction Outbound -Action Block -Profile Any `
+            -RemoteAddress @("0.0.0.0-126.255.255.255", "128.0.0.0-255.255.255.255", "::2-ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff")
+    }
+    $active = Get-NetConnectionProfile
+    if (!$active -or (Get-NetFirewallProfile | Where-Object { $_.Enabled -ne "True" })) {
+        throw "Cannot confirm firewall enforcement for the offline case"
+    }
+    $env:PATH = "$nodeDir;$env:SystemRoot\System32;$env:SystemRoot"
+    if (Get-Command gcc.exe, clang.exe, cl.exe, make.exe, Rterm.exe -ErrorAction SilentlyContinue) {
+        throw "Unexpected compiler or R on the clean PATH"
+    }
+    Test-InstalledConsole "4.6.2" "offline"
+} finally {
+    $env:PATH = $originalPath
+    foreach ($rule in $rules) {
+        Remove-NetFirewallRule -Name $rule.Name
+    }
+}

@@ -1,7 +1,7 @@
 #define R_NO_REMAP
 #include <R.h>
 #include <Rinternals.h>
-#include <Rversion.h>
+#include "inspection.h"
 
 typedef struct {
     SEXP integer_sequence;
@@ -18,7 +18,6 @@ typedef struct {
 
 static int inspect_stored_graph(SEXP value, InspectionGraph *graph);
 
-#if R_VERSION >= R_Version(4, 6, 0)
 static SEXP inspect_attribute(SEXP name, SEXP value, void *data)
 {
     InspectionGraph *graph = data;
@@ -28,7 +27,6 @@ static SEXP inspect_attribute(SEXP name, SEXP value, void *data)
     }
     return NULL;
 }
-#endif
 
 static int inspect_stored_graph(SEXP value, InspectionGraph *graph)
 {
@@ -54,20 +52,11 @@ static int inspect_stored_graph(SEXP value, InspectionGraph *graph)
     }
 
     graph->depth++;
-#if R_VERSION >= R_Version(4, 6, 0)
-    R_mapAttrib(value, inspect_attribute, graph);
+    df_visit_attributes(value, inspect_attribute, graph);
     if (!graph->safe) {
         graph->depth--;
         return 0;
     }
-#else
-    for (SEXP attribute = ATTRIB(value); attribute != R_NilValue; attribute = CDR(attribute)) {
-        if (!inspect_stored_graph(CAR(attribute), graph)) {
-            graph->depth--;
-            return 0;
-        }
-    }
-#endif
 
     int safe = 1;
     if (!ALTREP(value) && TYPEOF(value) == VECSXP) {

@@ -98,3 +98,11 @@ non-publishing checks. Select one mode per run.
 These jobs do not promote installers or qualify production signatures.
 The product jobs pin both product contributions and verify the executable,
 application archive and native adapter hashes before each session.
+
+Desktop inspection resolves the running interpreter's binding and attribute
+interfaces at module initialization. It selects the complete public binding
+API when present and otherwise requires the complete promise accessor set.
+Attribute traversal uses R_mapAttrib when available. Missing operations fail
+before user code. The WebR archive selects the same routines at build time
+against its paired SDK. Run npm run test:console:installed to exercise the
+package's passive binding tests against the delivered desktop adapter.

@@ -1,7 +1,7 @@
 #define R_NO_REMAP
 #include <R.h>
 #include <Rinternals.h>
-#include <Rversion.h>
+#include "inspection.h"
 #include <R_ext/Rdynload.h>
 #include <R_ext/Visibility.h>
 
@@ -37,55 +37,66 @@ SEXP df_binding_info(SEXP environment, SEXP name)
     Rf_setAttrib(result, R_NamesSymbol, names);
     const char *state = "unbound";
 
-#if R_VERSION >= R_Version(4, 6, 0)
-    R_BindingType_t type = R_GetBindingType(symbol, environment);
-    switch (type) {
-        case R_BindingTypeValue:
-        case R_BindingTypeForced:
-            state = type == R_BindingTypeForced ? "forced" : "value";
-            SET_VECTOR_ELT(result, 1, R_getVar(symbol, environment, FALSE));
-            break;
-        case R_BindingTypeDelayed:
-            state = "delayed";
-            SET_VECTOR_ELT(result, 2, R_DelayedBindingExpression(symbol, environment));
-            SET_VECTOR_ELT(result, 3, R_DelayedBindingEnvironment(symbol, environment));
-            break;
-        case R_BindingTypeActive:
-            state = "active";
-            break;
-        case R_BindingTypeMissing:
-            state = "missing";
-            break;
-        case R_BindingTypeUnbound:
-            break;
-        default:
-            Rf_error("Unsupported R binding type.");
-    }
-#else
-    /* R 4.5 exposes promise accessors; keep this compatibility path isolated. */
-    if (R_existsVarInFrame(environment, symbol)) {
-        if (R_BindingIsActive(symbol, environment)) {
-            state = "active";
-        }
-        else {
-            SEXP value = Rf_findVarInFrame(environment, symbol);
-            if (value == R_MissingArg) {
+#if DF_BINDING_API
+#ifdef DF_DESKTOP
+    if (df_inspection.binding_type)
+#endif
+    {
+        R_BindingType_t type = R_GetBindingType(symbol, environment);
+        switch (type) {
+            case R_BindingTypeValue:
+            case R_BindingTypeForced:
+                state = type == R_BindingTypeForced ? "forced" : "value";
+                SET_VECTOR_ELT(result, 1, R_getVar(symbol, environment, FALSE));
+                break;
+            case R_BindingTypeDelayed:
+                state = "delayed";
+                SET_VECTOR_ELT(result, 2, R_DelayedBindingExpression(symbol, environment));
+                SET_VECTOR_ELT(result, 3, R_DelayedBindingEnvironment(symbol, environment));
+                break;
+            case R_BindingTypeActive:
+                state = "active";
+                break;
+            case R_BindingTypeMissing:
                 state = "missing";
-            }
-            else if (TYPEOF(value) == PROMSXP) {
-                if (PRVALUE(value) == R_UnboundValue) {
-                    state = "delayed";
-                    SET_VECTOR_ELT(result, 2, PREXPR(value));
-                    SET_VECTOR_ELT(result, 3, PRENV(value));
-                }
-                else {
-                    state = "forced";
-                    SET_VECTOR_ELT(result, 1, PRVALUE(value));
-                }
+                break;
+            case R_BindingTypeUnbound:
+                break;
+            default:
+                Rf_error("Unsupported R binding type.");
+        }
+    }
+#endif
+#if DF_PROMISE_API
+#ifdef DF_DESKTOP
+    else
+#endif
+    {
+        /* R 4.5 exposes promise accessors; keep this compatibility path isolated. */
+        if (R_existsVarInFrame(environment, symbol)) {
+            if (R_BindingIsActive(symbol, environment)) {
+                state = "active";
             }
             else {
-                state = "value";
-                SET_VECTOR_ELT(result, 1, value);
+                SEXP value = Rf_findVarInFrame(environment, symbol);
+                if (value == R_MissingArg) {
+                    state = "missing";
+                }
+                else if (TYPEOF(value) == PROMSXP) {
+                    if (PRVALUE(value) == R_UnboundValue) {
+                        state = "delayed";
+                        SET_VECTOR_ELT(result, 2, PREXPR(value));
+                        SET_VECTOR_ELT(result, 3, PRENV(value));
+                    }
+                    else {
+                        state = "forced";
+                        SET_VECTOR_ELT(result, 1, PRVALUE(value));
+                    }
+                }
+                else {
+                    state = "value";
+                    SET_VECTOR_ELT(result, 1, value);
+                }
             }
         }
     }

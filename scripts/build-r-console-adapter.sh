@@ -14,7 +14,7 @@ cp -R "$R_INCLUDE/." "$stage/include/"
 cp "$R_CONFIG" "$stage/include/Rconfig.h"
 cp "$root"/dialogforgeruntime/src/*.[ch] "$stage/"
 cp "$root/portable/adapter.c" "$stage/"
-set -- -O2 -Wall -I"$stage/include" -I"$stage"
+set -- -O2 -Wall -DDF_DESKTOP -I"$stage/include" -I"$stage"
 for source in adapter binding-info bounded-input graphics-device message-output output-capture stored-graph stored-list; do
     set -- "$@" "$stage/$source.c"
 done
@@ -29,7 +29,7 @@ case "$target" in
             linux-arm64/aarch64|linux-x64/x86_64) ;;
             *) echo "Incorrect Linux target" >&2; exit 1 ;;
         esac
-        cc -shared -fPIC "$@" -o "$output/dialogforgeruntime.so" ;;
+        cc -shared -fPIC -D_GNU_SOURCE "$@" -ldl -o "$output/dialogforgeruntime.so" ;;
     win32-x64)
         : "${R_DLL:?Supply the Windows x64 R.dll import library or DLL}"
         "${LLVM_MINGW_ROOT:?Use the Windows build workspace}/bin/x86_64-w64-mingw32-clang" \
