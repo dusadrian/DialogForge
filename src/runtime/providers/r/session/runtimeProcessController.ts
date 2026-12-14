@@ -3,6 +3,7 @@ import {
     createVisibleCommandRequest
 } from "../../../commands/commandProtocol";
 import type {
+    RuntimeProviderOptions,
     RuntimeCommandController,
     RuntimeExtensionController,
     RuntimeImportController,
@@ -42,6 +43,7 @@ import { prepareNativeOrderedOutput } from "./runtimeOrderedOutputExecutionProto
 
 
 export interface RRuntimeProcessControllerOptions {
+    onInstallationChanged?: RuntimeProviderOptions["onInstallationChanged"];
     createLaunchPlan: () => RRuntimeLaunchPlan | Promise<RRuntimeLaunchPlan>;
     startupTimeoutMs?: number;
     onTranscriptEvents?: (events: TranscriptEvent[]) => void;
@@ -222,6 +224,12 @@ export const createRRuntimeProcessController = function(
                     sessionId: context.meta.orderedOutputSession
                 };
             }
+            const selected = context?.plan.env;
+            options.onInstallationChanged?.(selected ? {
+                home: selected.DM_R_HOME,
+                binaryDirectory: selected.DM_R_BIN,
+                version: selected.DM_R_VERSION
+            } : null);
         },
         onRuntimeEvent: streamRuntimeControlEvent,
         onProcessOutput: streamRuntimeProcessOutput,

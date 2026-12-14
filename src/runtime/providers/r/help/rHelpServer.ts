@@ -1,5 +1,7 @@
 import { spawn, type ChildProcessWithoutNullStreams } from "child_process";
 import * as os from "os";
+import * as path from "path";
+import type { RuntimeInstallation } from "../../../provider-contract/runtimeProvider";
 import {
     findConfiguredRBinary,
     findLatestInstalledRBinary
@@ -75,6 +77,7 @@ export const createRHelpServer = function(options: RHelpServerOptions = {}) {
     let startPromise: Promise<number> | null = null;
     let unregisterEmergencyTermination: (() => void) | null = null;
     let lifecycleGeneration = 0;
+    let installation: RuntimeInstallation | null = null;
 
     const reset = function(owner: ChildProcessWithoutNullStreams | null, generation: number): void {
         if (processHandle !== owner) {
@@ -107,7 +110,21 @@ export const createRHelpServer = function(options: RHelpServerOptions = {}) {
                 LANG: String(process.env.LANG || "en_US.UTF-8"),
                 HOME: String(process.env.HOME || os.homedir())
             });
+            const selected = installation;
+            if (selected) {
+                for (const name of Object.keys(environment)) {
+                    if (name.toUpperCase() === "R_HOME") {
+                        delete environment[name];
+                    }
+                }
+                environment.DM_HELP_HOME = selected.home;
+                environment.DM_HELP_VERSION = selected.version;
+            }
             const script = [
+                ...(selected ? [
+                    'stopifnot(identical(normalizePath(R.home()), normalizePath(Sys.getenv("DM_HELP_HOME"))), '
+                        + 'identical(as.character(getRversion()), Sys.getenv("DM_HELP_VERSION")))'
+                ] : []),
                 "options(help.ports=as.integer(seq(22000, 22999)))",
                 "port <- suppressWarnings(tryCatch(tools::startDynamicHelp(NA), error=function(e) 0L))",
                 "port <- suppressWarnings(as.integer(port))",
@@ -125,7 +142,9 @@ export const createRHelpServer = function(options: RHelpServerOptions = {}) {
             ].join("; ");
             const command = await runOwnedRuntimeStartupStage({
                 isCurrent: () => generation === lifecycleGeneration,
-                run: () => resolveRHelpServerCommand(options)
+                run: async () => selected
+                    ? path.join(selected.binaryDirectory, process.platform === "win32" ? "Rscript.exe" : "Rscript")
+                    : resolveRHelpServerCommand(options)
             });
             const child = spawn(command, [
                 "-e",
@@ -142,8 +161,12 @@ export const createRHelpServer = function(options: RHelpServerOptions = {}) {
                 registerEmergencyProcessTreeTermination(child.pid);
             unregisterEmergencyTermination = unregisterChildTermination;
 
+            // Exit cleanup clears the child synchronously. Preserve the startup
+            // failure for this generation while still retiring obsolete starts.
+            let failedBeforeReady = false;
             return runOwnedRuntimeStartupStage({
-                isCurrent: () => generation === lifecycleGeneration && processHandle === child,
+                isCurrent: () => generation === lifecycleGeneration
+                    && (processHandle === child || failedBeforeReady),
                 discard: async function() {
                     await terminateProcessTree({ pid: child.pid, sync: process.platform === "win32" });
                     unregisterChildTermination();
@@ -209,6 +232,7 @@ export const createRHelpServer = function(options: RHelpServerOptions = {}) {
                     child.once("error", (error) => {
                         clearTimeout(timeout);
                         finish(() => {
+                            failedBeforeReady = true;
                             reject(error);
                         });
                         unregisterChildTermination();
@@ -222,6 +246,7 @@ export const createRHelpServer = function(options: RHelpServerOptions = {}) {
                             sync: true
                         });
                         finish(() => {
+                            failedBeforeReady = true;
                             reject(new Error(
                                 `R help server exited before reporting a port (${String(code ?? "")}).${stderrBuffer ? ` ${stderrBuffer.trim()}` : ""}`.trim()
                             ));
@@ -296,6 +321,15 @@ export const createRHelpServer = function(options: RHelpServerOptions = {}) {
     };
 
     return {
+        useInstallation: function(next: RuntimeInstallation | null): void {
+            const previous = installation;
+            installation = next;
+            if (next && (previous?.home !== next.home || previous.version !== next.version)
+                && (processHandle || startPromise)) {
+                // Help may have opened before the console finished discovery.
+                void stop().catch(error => console.error("Could not retire the previous Help server.", error));
+            }
+        },
         captureOwner: function(): () => boolean {
             const child = processHandle;
             const generation = lifecycleGeneration;

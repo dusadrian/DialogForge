@@ -290,6 +290,7 @@ export const createRuntimeProvider = function(options: RuntimeProviderOptions = 
 
     if (shouldUseProcessLifecycle(options)) {
         const runtimeController = createRRuntimeProcessController({
+            onInstallationChanged: options.onInstallationChanged,
             createLaunchPlan: async function() {
                 const location = await resolveRBinary("R", options);
                 const command = location.resolvedPath;

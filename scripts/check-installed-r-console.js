@@ -7,6 +7,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { prepareNativeRSession } = require("../dist/src/runtime/providers/r/session/nativeRCompatibility");
+const { createRHelpServer } = require("../dist/src/runtime/providers/r/help/rHelpServer");
 const root = path.resolve(__dirname, "..");
 const provider = "src/runtime/providers/r";
 const windows = process.platform === "win32";
@@ -40,6 +41,27 @@ const check = async function(temporary) {
     if (windows) {
         env.DIALOGFORGE_BUILD_R = binary;
         execFileSync(process.execPath, ["scripts/check-windows-console-host.js"], options);
+    }
+    const help = createRHelpServer({
+        findRScriptBinary: async () => { throw Error("Help rediscovered a different R"); }
+    });
+    const installation = { home: env.DM_R_HOME, binaryDirectory: env.DM_R_BIN, version: env.DM_R_VERSION };
+    try {
+        help.useInstallation(installation);
+        const url = await help.createUrl("/library/base/html/mean.html");
+        const response = await fetch(url, { signal: AbortSignal.timeout(10000) });
+        if (!response.ok || !(await response.text()).includes("mean")) {
+            throw Error("Selected R Help did not return the mean documentation");
+        }
+        const ownsPage = help.captureOwner();
+        help.useInstallation({ ...installation, version: "0.0.0" });
+        if (ownsPage()) {
+            throw Error("A previous R installation still owns Help");
+        }
+        await require("node:assert/strict").rejects(help.start(), /exited before reporting a port/);
+        console.log("Help matched the session installation and rejected a version mismatch.");
+    } finally {
+        await help.stop();
     }
     console.log(cases.length + " R cases and physical console input passed on " + env.DM_RUNTIME_NATIVE_ID);
 };

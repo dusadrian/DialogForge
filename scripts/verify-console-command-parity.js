@@ -314,9 +314,10 @@ const waitForConsoleReady = async function(page, timeoutMs) {
 
 
 const verifyInstalledR = async function(page, timeoutMs) {
-    const { runConsoleCommand } = require("../tests/support/console-interactions");
+    const { runConsoleCommand, typeConsoleCommand } = require("../tests/support/console-interactions");
     const expected = process.env.DIALOGFORGE_EXPECT_R_VERSION;
     const commands = [
+        '.df_console_pid <- Sys.getpid()',
         'stopifnot(identical(normalizePath(R.home()),normalizePath(Sys.getenv("DIALOGFORGE_EXPECT_R_HOME"))))',
         'stopifnot(!("dialogforgeruntime" %in% loadedNamespaces()))'
     ];
@@ -331,6 +332,18 @@ const verifyInstalledR = async function(page, timeoutMs) {
     const text = await page.locator("#consoleTerminal").innerText();
     assert.ok(text.includes("Verified " + expected + " "), text.slice(-1500));
     console.log("Verified selected R home and version " + expected);
+    await typeConsoleCommand(page, 'cat("Accepted", readline(paste("Type", "answer")), "\\n")');
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => {
+        return document.querySelector("#consoleTerminal").innerText.includes("Type answer");
+    }, undefined, { timeout: timeoutMs });
+    await page.keyboard.insertText("forty-two");
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => {
+        return document.querySelector("#consoleTerminal").innerText.includes("Accepted forty-two");
+    }, undefined, { timeout: timeoutMs });
+    await waitForConsoleReady(page, timeoutMs);
+    console.log("Verified rendered prompt reply");
     await clearConsoleForParity(page, timeoutMs);
 };
 
@@ -388,6 +401,14 @@ const runNative = async function(options, report, temporaryRoot) {
                 assert.equal(child.signalCode, null, "The task-owned Electron process was signalled.");
                 report.native.cases.push(result);
                 console.log(`OK native console ${result.name}`);
+                if (result.name === "interrupt" && process.env.DIALOGFORGE_EXPECT_R_VERSION) {
+                    const { runConsoleCommand } = require("../tests/support/console-interactions");
+                    await runConsoleCommand(page,
+                        'if (identical(.df_console_pid, Sys.getpid())) cat("Recovered", Sys.getpid())');
+                    const text = await page.locator("#consoleTerminal").innerText();
+                    assert.match(text, /Recovered [0-9]+/);
+                    console.log("Verified same PID after error and Stop");
+                }
             }
         });
         if (options.packageMessages) {

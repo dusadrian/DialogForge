@@ -7,6 +7,7 @@ import type {
     ResolvedProductLocation
 } from "../../core/contracts/productLocation";
 import type {
+    RuntimeProviderOptions,
     RuntimeSessionManager,
     TranscriptEvent
 } from "../../runtime/provider-contract/runtimeProvider";
@@ -42,6 +43,7 @@ export interface RuntimeSessionCompositionOptions {
     composition: ApplicationComposition;
     runtimeId: string;
     productId: string;
+    onInstallationChanged?: RuntimeProviderOptions["onInstallationChanged"];
     readRuntimeLocation(): string;
     readRuntimeDetectionAtStartup(): boolean;
     forwardTranscriptEvents(events: TranscriptEvent[]): void;
@@ -99,6 +101,7 @@ export const createRuntimeSessionComposition = function(
             processLifecycle:
                 options.composition.productSettings.runtimeStartup
                     ?.processLifecycle === true,
+            onInstallationChanged: options.onInstallationChanged,
             readRuntimeLocation: options.readRuntimeLocation,
             readRuntimeDetectionAtStartup:
                 options.readRuntimeDetectionAtStartup,

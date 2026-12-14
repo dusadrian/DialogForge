@@ -272,6 +272,7 @@ const deliverDialogFilterState = createDialogFilterStateDelivery({
     }])
 });
 const runtimeSessionBootstrap = runtimeSessionCompositionModule.createRuntimeSessionComposition({
+    onInstallationChanged: rHelpServer.useInstallation,
     location,
     composition,
     runtimeId: runtime,

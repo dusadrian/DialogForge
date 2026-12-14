@@ -74,6 +74,8 @@ jobs:
         os: ${{ fromJSON(inputs.windows_only && '["windows-2025"]' || '["windows-2025","macos-15","macos-15-intel","ubuntu-24.04","ubuntu-24.04-arm"]') }}
         r: ['4.5.3', '4.6.1', 'release']
     runs-on: ${{ matrix.os }}
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: '1'
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
@@ -98,7 +100,9 @@ jobs:
           install.packages(packages, repos = "https://cloud.r-project.org")
           stopifnot(all(vapply(packages, requireNamespace, logical(1), quietly = TRUE)))
           binary <- if (.Platform$OS.type == "windows") "Rterm.exe" else "R"
-          cat("DIALOGFORGE_R_BINARY=", file.path(R.home("bin"), binary), "\n",
+          cat("DIALOGFORGE_EXPECT_R_HOME=", R.home(), "\n",
+              "DIALOGFORGE_EXPECT_R_VERSION=", as.character(getRversion()), "\n",
+              "DIALOGFORGE_R_BINARY=", file.path(R.home("bin"), binary), "\n",
               file = Sys.getenv("GITHUB_ENV"), append = TRUE, sep = "")
       - run: node scripts/build-desktop.js
       - run: node scripts/check-r-console-adapters.js

@@ -975,7 +975,14 @@ export interface RuntimeProvider {
     readOnlyAdapter?: RuntimeReadOnlyAdapter;
 }
 
+export interface RuntimeInstallation {
+    home: string;
+    binaryDirectory: string;
+    version: string;
+}
+
 export interface RuntimeProviderOptions {
+    onInstallationChanged?: (installation: RuntimeInstallation | null) => void;
     rootDir?: string;
     productId?: string;
     processLifecycle?: boolean;
