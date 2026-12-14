@@ -32,6 +32,10 @@ function Test-InstalledConsole($version, $stage) {
     $folder = "$env:RUNNER_TEMP\R-$version"
     $env:DIALOGFORGE_R_BINARY = "$folder\bin\x64\Rterm.exe"
     $env:DIALOGFORGE_RSCRIPT_BINARY = "$folder\bin\x64\Rscript.exe"
+    if ($stage -eq "automatic") {
+        Remove-Item Env:DIALOGFORGE_R_BINARY, Env:DIALOGFORGE_RSCRIPT_BINARY
+        $env:PATH = "$env:RUNNER_TEMP\R-4.5.3\bin\x64;$folder\bin\x64;$env:PATH"
+    }
     $env:DIALOGFORGE_EXPECT_R_HOME = $folder
     $env:DIALOGFORGE_EXPECT_R_VERSION = $version
     $env:DIALOGFORGE_EXPECT_QCA = if ($Product -eq "DialogQCA") { "1" } else { "0" }
@@ -66,7 +70,10 @@ Install-TestInterpreter "4.6.2"
 Test-InstalledConsole "4.6.2" "upgrade"
 Test-InstalledConsole "4.6.1" "rollback"
 Install-TestInterpreter "4.5.3"
+$env:R_BINARY = "$env:RUNNER_TEMP\R-4.6.2\bin\x64\Rterm.exe"
 Test-InstalledConsole "4.5.3" "previous-series"
+Remove-Item Env:R_BINARY
 Rename-Item "$env:RUNNER_TEMP\R-4.6.1" "original-unavailable"
 Rename-Item "$env:RUNNER_TEMP\R-4.6.2\include" "headers-unavailable"
 Test-InstalledConsole "4.6.2" "headerless"
+Test-InstalledConsole "4.6.2" "automatic"

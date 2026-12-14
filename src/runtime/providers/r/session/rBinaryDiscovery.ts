@@ -9,6 +9,7 @@ interface InstalledVersion {
     root: string;
 }
 
+// Share concurrent probes only. A restart may see a replacement at the same path.
 const versionRequests = new Map<string, Promise<string>>();
 
 const unique = function(values: string[]): string[] {
@@ -390,7 +391,7 @@ export const collectLinuxOptExecutableCandidates = function(
 
 const detectedVersion = function(candidate: string): Promise<string> {
     if (!versionRequests.has(candidate)) {
-        versionRequests.set(candidate, new Promise((resolve) => {
+        versionRequests.set(candidate, new Promise<string>((resolve) => {
             // Discovery runs before the R process host's metadata deadline.
             // A stuck version probe must not keep that deadline from starting.
             execFile(candidate, ["--version"], {
@@ -409,6 +410,8 @@ const detectedVersion = function(candidate: string): Promise<string> {
 
                 resolve(match ? String(match[1] || "") : "");
             });
+        }).finally(() => {
+            versionRequests.delete(candidate);
         }));
     }
 
@@ -471,9 +474,18 @@ export const findLatestInstalledRBinary = async function(
     env: NodeJS.ProcessEnv = process.env,
     platform: NodeJS.Platform = process.platform
 ): Promise<string | null> {
+    const configured = kind === "R"
+        ? env.DIALOGFORGE_R_BINARY
+        : env.DIALOGFORGE_RSCRIPT_BINARY || env.DIALOGFORGE_R_BINARY;
+    if (configured) {
+        const selected = await findConfiguredRBinary(kind, configured, platform);
+        if (selected) {
+            return selected;
+        }
+    }
+
     const directEnvironmentPaths = kind === "R"
         ? [
-            env.DIALOGFORGE_R_BINARY,
             env.R_BINARY,
             env.R_BIN,
             env.R_PATH,
@@ -481,12 +493,10 @@ export const findLatestInstalledRBinary = async function(
             env.R
         ]
         : [
-            env.DIALOGFORGE_RSCRIPT_BINARY,
             env.RSCRIPT_BINARY,
             env.RSCRIPT_BIN,
             env.RSCRIPT_PATH,
             env.R_SCRIPT,
-            env.DIALOGFORGE_R_BINARY,
             env.R_BINARY,
             env.R_BIN,
             env.R_PATH,

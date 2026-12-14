@@ -12,7 +12,40 @@ const provider = "src/runtime/providers/r";
 const wrappers = provider + "/native/dialogforgeruntime/R";
 const source = path.join(root, "dist", provider, "r-sources");
 
+const checkRediscovery = async function(output) {
+    // Unix fixtures model an upgraded framework and a switched "current" link.
+    if (process.platform === "win32") {
+        return;
+    }
+
+    const { findLatestInstalledRBinary } = require("../dist/src/runtime/providers/r/session/rBinaryDiscovery");
+    const install = function(name, version) {
+        const folder = path.join(output, name);
+        fs.mkdirSync(folder, { recursive: true });
+        const file = path.join(folder, "R");
+        fs.writeFileSync(file, "#!/bin/sh\necho 'R version " + version + "'\n", { mode: 0o755 });
+        return file;
+    };
+
+    const original = install("framework", "4.5.3");
+    const other = install("other", "4.6.1");
+    const link = path.join(output, "R");
+    fs.symlinkSync(original, link);
+    const options = { R_BINARY: link, R_BIN: other };
+    const select = () => findLatestInstalledRBinary("R", options);
+    assert.equal(await select(), other);
+    install("framework", "4.6.2");
+    assert.equal(await select(), link, "Rediscover an upgrade at the same path");
+    fs.unlinkSync(link);
+    fs.symlinkSync(install("older", "4.5.0"), link);
+    assert.equal(await select(), other, "Rediscover a retargeted symlink");
+    assert.equal(await findLatestInstalledRBinary("R", {
+        ...options, DIALOGFORGE_R_BINARY: link
+    }), link, "Explicit application selection takes precedence over ambient R paths");
+};
+
 const check = async function(output) {
+    await checkRediscovery(output);
     assert.equal(consoleTarget("darwin", "x86_64-apple-darwin20"), "darwin-x64");
     assert.equal(consoleTarget("linux", "aarch64-unknown-linux-gnu"), "linux-arm64");
     assert.throws(() => consoleTarget("darwin", "x86_64-w64-mingw32"), /No console adapter/);

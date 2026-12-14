@@ -178,6 +178,17 @@ const createBuildConfigPath = function (productBuildConfig, stagedProductPath, s
         ...productExtraResources
     ];
 
+    // An explicit architecture must also reach the configured AppImage
+    // target. Otherwise builder adds default targets for the new CPU and
+    // still builds the product's original CPU into the same output path.
+    if (platform === "linux" && Array.isArray(mergedBuild.linux?.target)) {
+        for (const target of mergedBuild.linux.target) {
+            if (target?.target === "AppImage") {
+                target.arch = [arch];
+            }
+        }
+    }
+
     if (platform === "windows" && sign) {
         // Sign the unpacked application before NSIS and portable embed it.
         mergedBuild.forceCodeSigning = true;
@@ -373,13 +384,14 @@ const platformFlags = function (platform, arch) {
 /**
  * @param {string} platform
  * @param {string} productName
+ * @param {string} arch
  * @returns {string[]}
  */
-const artifactNameConfig = function (platform, productName) {
+const artifactNameConfig = function (platform, productName, arch) {
     const fileName = productName.replace(/\s+/g, "_");
     if (platform === "linux") {
         return [
-            `--config.linux.artifactName=${fileName}_intel.AppImage`
+            `--config.linux.artifactName=${fileName}_${arch === "arm64" ? "arm64" : "intel"}.AppImage`
         ];
     }
     if (platform === "windows") {
@@ -683,7 +695,7 @@ const main = function () {
             buildConfigPath,
             "--publish=never",
             ...platformFlags(selection.platform, selection.arch),
-            ...artifactNameConfig(selection.platform, productName),
+            ...artifactNameConfig(selection.platform, productName, selection.arch),
             ...iconConfig(iconBasePath)
         ];
         if (autoUpdatePolicy) {
