@@ -1,11 +1,21 @@
 {
-    "format": 1,
-    "sourceSha256": "903f837586efa69d059c03f9e08c4e4e126330e2f87f55d23550c7a4558b2b55",
+    "format": 2,
+    "sourceSha256": "0203521b959ec80909a53b5f7285c3b1efa412de1a41a9cb545ad45b3d7b326b",
     "binaries": {
-        "darwin-arm64": "4fe1aaa6e684e512ee8956c8a88a2bb3ea7989a4b9e184da1eca285ccc43a83a",
-        "darwin-x64": "a5082b4f34408db4d89d8617a8aa9ff95594d22f6282597e90a7972bfc4b5b23",
-        "linux-arm64": "c288ce5480057a39c6ae45b852e4fb1af562fb9535d86af0082ef9589b18b873",
-        "linux-x64": "d37b35b18e273bd94c418b201b7df95f97f94be94b4b39d2f38e90fcf8c7f306",
-        "win32-x64": "ca6fb4e961d8811055defe81e52cb94b4891bc6875b41389fd61136ea4736f4b"
+        "darwin-arm64/dialogforgeruntime.so": "ea6c94f191babc14ae3b61647adf1296eeddb8ec5104cacd8dd4458f04cdeb28",
+        "darwin-arm64/dialogforgeconnections.so": "a8e09d82ae589cd2a0260690675e58c37184f276709dc9afcd2b882b50ed6b48",
+        "darwin-arm64/dialogforgegraphics.so": "d7e8a7f9c3248b566f19f39038787fc067fa529f8d13cbb46fbd70f225b1750e",
+        "darwin-x64/dialogforgeruntime.so": "955b8d47cb6246a14d0a6c6b934b8db47121ee9e5e01858015850437c7830cfc",
+        "darwin-x64/dialogforgeconnections.so": "ec0d7041c93dc7e27f99d8f4183c2b9af97921bf2ae43ab794a4ee24900dd5b7",
+        "darwin-x64/dialogforgegraphics.so": "5bd5f3f8e67d55818598e28794e3f45abc1563d32e363769d3743798a0985b45",
+        "linux-arm64/dialogforgeruntime.so": "13ad371b0e5d36d8c20738de4f4157c37b5cc7dead0cd2e3703f086eb6707f7a",
+        "linux-arm64/dialogforgeconnections.so": "b4de2ed7ca788409aa22ccfecc5cd6cb4900ba3a924343d6df49a2709e4f9ed1",
+        "linux-arm64/dialogforgegraphics.so": "64d4dfdb78aed58b2621063faf01e5a154c2728f59909b75d23df104b08bdb43",
+        "linux-x64/dialogforgeruntime.so": "7c4a5fa8b7c732bcdb42126ea8380baf63c338ab282037841c7cfa841f3e1532",
+        "linux-x64/dialogforgeconnections.so": "f5c296cf1e292a666947ed2b71137bf4c4605fae1014f8ad5eb39e690888b882",
+        "linux-x64/dialogforgegraphics.so": "4d0e8a1a0b468ff1a55ad5f164e8caf6ebcbb1c333100132ca4ca9293484ec1f",
+        "win32-x64/dialogforgeruntime.dll": "84c9ab367c6c7c94e76e0c777f0cb6ba0bfcc79c3d447e5aefd8928ea51f8579",
+        "win32-x64/dialogforgeconnections.dll": "3c46f01abd44ad67472a33d03f5c1db7dbf417df0d57466b6a7ed54a863d55c1",
+        "win32-x64/dialogforgegraphics.dll": "b0409f53df71df4ca1b5c545c30242c07cee0716d4cc3462dd8927adfe1f5fc4"
     }
 }

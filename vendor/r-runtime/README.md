@@ -16,8 +16,12 @@ identity changes. Never hand-edit a receipt to accept an old binary. The
 canonical component licence notices remain inside the compiled package; this
 distribution change does not relicense them.
 
-Desktop products use `adapters/<os>-<cpu>/dialogforgeruntime.{so,dll}`.
-The selected R loads the registered module and sources the same R wrappers
+Each desktop target ships three modules under `adapters/<os>-<cpu>/`.
+The core `dialogforgeruntime` handles inspection and console input without
+importing connection or graphics operations. `dialogforgeconnections` owns
+frame transport and output. `dialogforgegraphics` observes device ownership.
+The full application requires all three. The format 2 receipt pins every
+module separately. The selected R loads the modules and sources the same R wrappers
 as WebR. Its exact version identifies the selected session for diagnostics
 and consistency checks. There is no comparison with a build release or with
 headers in the user's installation. The connection interface and graphics
@@ -47,7 +51,7 @@ provenance. Its exact-version check is outside the new launch path. The host
 receipt in `hosts/windows.json` covers the executable, bridge declaration,
 resource, manifest and host source. Staging and signing check it separately.
 
-To reproduce both unsigned Windows x64 binaries on the maintainer Mac,
+To reproduce the unsigned Windows x64 host and modules on the maintainer Mac,
 run this command from the DialogForge checkout.
 
 ```sh
@@ -58,7 +62,7 @@ Without the checkout argument the command verifies the workspace's pinned
 DialogForge engine. It invokes `scripts/build-windows-r-console.sh` through
 `windows-env`, using LLVM-MinGW 20261202 UCRT (Clang 23.1.7), its resource
 compiler and its PE inspection tools. The command checks SDK hashes,
-imports and bridge exports, then compares both results with the supplied
+imports and bridge exports, then compares all four results with the supplied
 binaries. It leaves the candidate in a separate directory for review.
 No Homebrew cross-compiler is required.
 
@@ -66,7 +70,7 @@ The Windows SDK inputs under `build/windows-release/r-console` are the 4.5.3
 adapter headers with Windows Rconfig.h, 4.6.1 host headers and an LLVM
 import library generated from x64 R.dll. These build inputs do not select
 the user's runtime. The host imports only system and UCRT functions.
-The adapter imports R.dll from the selected process. Product builds stage
+Each module imports R.dll from the selected process. Product builds stage
 the verified artifacts without compiling them or downloading replacements.
 
 The old `native/` packages, workflow and import commands remain available

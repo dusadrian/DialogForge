@@ -1,6 +1,7 @@
 "use strict";
 
 const assert = require("node:assert/strict");
+const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -63,12 +64,30 @@ const check = async function(output) {
     const directory = env.DM_RUNTIME_NATIVE_LIBRARY;
     assert.equal(path.dirname(directory), adapters);
     assert.ok(!directory.includes(env.DM_R_VERSION));
-    const file = path.join(directory, fs.readdirSync(directory)[0]);
-    fs.appendFileSync(file, "tampered");
-    assert.throws(() => checkAdapters(root, output), /Unexpected change/);
-    fs.unlinkSync(file);
-    await assert.rejects(prepare(), /missing the .* console adapter/);
-    stageAdapters(root, output);
+    const names = fs.readdirSync(directory);
+    assert.equal(names.length, 3);
+    // Exercise the core with neither physical interface in its directory.
+    const core = names.find(name => name.startsWith("dialogforgeruntime."));
+    const isolated = path.join(output, core);
+    fs.copyFileSync(path.join(directory, core), isolated);
+    const testCore = [
+        'dll <- dyn.load(Sys.getenv("DF_ISOLATED_CORE"), local=TRUE, now=TRUE)',
+        'ops <- getDLLRegisteredRoutines(dll)[[".Call"]]',
+        'stopifnot(length(ops)==8L, !dll[["dynamicLookup"]])',
+        'x <- 42L',
+        'stopifnot(identical(.Call(ops$df_binding_info, globalenv(), "x")$value, 42L))'
+    ].join("; ");
+    execFileSync(binary, ["--vanilla", "--slave", "-e", testCore], {
+        env: { ...process.env, DF_ISOLATED_CORE: isolated }, timeout: 15000
+    });
+    for (const name of names) {
+        const file = path.join(directory, name);
+        fs.appendFileSync(file, "tampered");
+        assert.throws(() => checkAdapters(root, output), /Unexpected change/);
+        fs.unlinkSync(file);
+        await assert.rejects(prepare(), /missing the .* console adapter/);
+        stageAdapters(root, output);
+    }
     fs.appendFileSync(path.join(output, wrappers, "bounded-input.R"), "# changed");
     assert.throws(() => checkAdapters(root, output), /source differs/);
     console.log("Standalone console adapter selection and delivery passed for " + env.DM_RUNTIME_NATIVE_ID);

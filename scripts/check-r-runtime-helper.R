@@ -37,10 +37,17 @@ local({
         df_with_runtime_console_input = 2L, df_output_open = 1L,
         df_output_seal = 1L, df_output_abort = 1L, df_message_output_open = 3L
     )
-    dll <- getLoadedDLLs()[["dialogforgeruntime"]]
-    stopifnot(!is.null(dll), !dll[["dynamicLookup"]])
-    registered <- getDLLRegisteredRoutines(dll)[[".Call"]]
-    actual <- vapply(registered, function(routine) routine$numParameters, integer(1))
-    stopifnot(identical(actual, expected))
+    modules <- "dialogforgeruntime"
+    if (!isNamespace(helper)) {
+        modules <- c(modules, "dialogforgeconnections", "dialogforgegraphics")
+    }
+    actual <- integer()
+    for (name in modules) {
+        dll <- getLoadedDLLs()[[name]]
+        stopifnot(!is.null(dll), !dll[["dynamicLookup"]])
+        registered <- getDLLRegisteredRoutines(dll)[[".Call"]]
+        actual <- c(actual, vapply(registered, function(routine) routine$numParameters, integer(1)))
+    }
+    stopifnot(length(actual) == length(expected), identical(actual[names(expected)], expected))
     cat("Single runtime namespace:", length(exports), "exports and registered native routines are available.\n")
 })

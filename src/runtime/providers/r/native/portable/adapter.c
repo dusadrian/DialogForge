@@ -2,13 +2,28 @@
 #define R_init_dialogforgeruntime register_console_methods
 #include "init.c"
 #undef R_init_dialogforgeruntime
+
+#if defined(DF_GRAPHICS)
 #include <R_ext/GraphicsEngine.h>
-#include <R_ext/Connections.h>
-
-#if R_CONNECTIONS_VERSION != 1 || R_GE_version != 16
-#error Build the desktop adapter with the reviewed R 4.5 interfaces
+#if R_GE_version != 16
+#error Build the graphics bridge with the reviewed engine 16 headers
 #endif
-
+void attribute_visible R_init_dialogforgegraphics(DllInfo *dll)
+{
+    /* Only the leading engine device pointer and the callback fields shared
+       by these two graphics interfaces are used by graphics-device.c. */
+    int engine = R_GE_getVersion();
+    if (engine != 16 && engine != 17) {
+        Rf_error("Unsupported R graphics engine %d for the console adapter.", engine);
+    }
+    register_console_methods(dll);
+}
+#elif defined(DF_CONNECTIONS)
+void attribute_visible R_init_dialogforgeconnections(DllInfo *dll)
+{
+    register_console_methods(dll);
+}
+#elif defined(DF_CORE)
 #include "inspection.h"
 #ifdef _WIN32
 #include <windows.h>
@@ -66,12 +81,9 @@ static void resolve_inspection(void)
 
 void attribute_visible R_init_dialogforgeruntime(DllInfo *dll)
 {
-    /* Only the leading dev pointer is accessed in GEDevDesc. The DevDesc
-       callback layout is shared by engines 16 and 17. Check before use. */
-    int engine = R_GE_getVersion();
-    if (engine != 16 && engine != 17) {
-        Rf_error("Unsupported R graphics engine %d for the console adapter.", engine);
-    }
     resolve_inspection();
     register_console_methods(dll);
 }
+#else
+#error Choose a desktop module
+#endif

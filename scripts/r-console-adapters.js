@@ -7,7 +7,11 @@ const { listArtifactFiles, fileSha256, hashHelperSourceFiles } = require("./r-he
 const targets = ["darwin-arm64", "darwin-x64", "linux-arm64", "linux-x64", "win32-x64"];
 const directory = "r-runtime/adapters";
 const native = "src/runtime/providers/r/native";
-const moduleName = target => target.startsWith("win32-") ? "dialogforgeruntime.dll" : "dialogforgeruntime.so";
+const modules = ["dialogforgeruntime", "dialogforgeconnections", "dialogforgegraphics"];
+const payloads = targets.flatMap(target => {
+    const extension = target.startsWith("win32-") ? ".dll" : ".so";
+    return modules.map(name => target + "/" + name + extension);
+});
 
 const adapterSources = function(root) {
     const files = [
@@ -20,14 +24,14 @@ const adapterSources = function(root) {
 
 const adapterReceipt = function(root, input) {
     const binaries = {};
-    for (const target of targets) {
-        const file = path.join(input, target, moduleName(target));
+    for (const payload of payloads) {
+        const file = path.join(input, payload);
         if (!fs.lstatSync(file).isFile()) {
             throw new Error("Missing console adapter " + file);
         }
-        binaries[target] = fileSha256(file);
+        binaries[payload] = fileSha256(file);
     }
-    return { format: 1, sourceSha256: adapterSources(root), binaries };
+    return { format: 2, sourceSha256: adapterSources(root), binaries };
 };
 
 const readPins = function(root) {
@@ -46,19 +50,20 @@ const checkAdapters = function(root, output, platform, arch, verifySignature) {
     }
     const receipt = readPins(root);
     const files = listArtifactFiles(path.join(output, directory));
-    if (files.length !== targets.length) {
+    if (files.length !== payloads.length) {
         throw new Error("Unexpected R console adapter payload.");
     }
     const delivered = {};
-    for (const target of targets) {
-        const relative = path.join(directory, target, moduleName(target));
+    for (const payload of payloads) {
+        const relative = path.join(directory, payload);
         const file = path.join(output, relative);
         if (!fs.lstatSync(file).isFile()) {
             throw new Error("Expected a regular R console module " + file);
         }
-        delivered[target] = fileSha256(file);
-        if (delivered[target] !== receipt.binaries[target] || (verifySignature && target === "win32-x64" && os === "win32")) {
-            if (!verifySignature || !target.startsWith(os + "-")) {
+        delivered[payload] = fileSha256(file);
+        const signedWindows = verifySignature && os === "win32" && payload.startsWith("win32-x64/");
+        if (delivered[payload] !== receipt.binaries[payload] || signedWindows) {
+            if (!verifySignature || !payload.startsWith(os + "-")) {
                 throw new Error("Unexpected change in the packaged console module " + file);
             }
             verifySignature(path.join(root, "vendor", relative), file);
@@ -76,8 +81,8 @@ const checkAdapters = function(root, output, platform, arch, verifySignature) {
 
 const stageAdapters = function(root, output) {
     readPins(root);
-    for (const target of targets) {
-        const relative = path.join(directory, target, moduleName(target));
+    for (const payload of payloads) {
+        const relative = path.join(directory, payload);
         fs.mkdirSync(path.dirname(path.join(output, relative)), { recursive: true });
         fs.copyFileSync(path.join(root, "vendor", relative), path.join(output, relative));
     }

@@ -202,10 +202,10 @@ const createBuildConfigPath = function (productBuildConfig, stagedProductPath, s
     if (platform === "windows" && sign) {
         // Sign the unpacked application before NSIS and portable embed it.
         mergedBuild.forceCodeSigning = true;
-        // electron-builder matches filename suffixes. Limit this to our DLL.
+        // electron-builder matches filename suffixes. Limit this to the console modules.
         mergedBuild.win.signExts = [
             ...(mergedBuild.win.signExts || []),
-            "dialogforgeruntime.dll"
+            "dialogforgeruntime.dll", "dialogforgeconnections.dll", "dialogforgegraphics.dll"
         ];
         mergedBuild.win.azureSignOptions = {
             publisherName: "RODA",

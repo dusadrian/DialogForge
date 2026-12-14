@@ -6,7 +6,8 @@ local({
         sources <- Sys.getenv("DM_RUNTIME_R_DIR")
         sys.source(file.path(sources, "runtimeNativeAdapter.R"), environment())
         runtime_bind_console_routines(
-            getLoadedDLLs()[["dialogforgeruntime"]], Sys.getenv("DM_RUNTIME_API_SOURCES")
+            getLoadedDLLs()[c("dialogforgeruntime", "dialogforgeconnections", "dialogforgegraphics")],
+            Sys.getenv("DM_RUNTIME_API_SOURCES")
         )
     } else {
         source("scripts/native-r-test-library.R", local = TRUE)$value(library = library)

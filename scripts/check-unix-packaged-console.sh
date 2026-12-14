@@ -38,7 +38,7 @@ fi
 runtime="$resources/app.asar.unpacked/r-runtime"
 test ! -d "$runtime/native"
 if [[ "$stage" == original ]]; then
-    shasum -a 256 "$app" "$resources/app.asar" "$runtime"/adapters/*/dialogforgeruntime.* > "$out/hashes"
+    shasum -a 256 "$app" "$resources/app.asar" "$runtime"/adapters/*/dialogforge*.* > "$out/hashes"
 fi
 shasum -a 256 -c "$out/hashes"
 

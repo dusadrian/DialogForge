@@ -35,6 +35,37 @@ rejects <- function(action) inherits(tryCatch(action(), error = identity), "erro
 # Each fixture keeps its journal for inspection; no user files are overwritten.
 directory <- tempfile("dialogforge-output-cases-")
 dir.create(directory, mode = "0700")
+# Keep one live owner while repeatedly recycling another connection slot.
+local({
+    persistent <- file.path(directory, "persistent.bin")
+    main <- open_capture(persistent)
+    for (index in seq_len(32L)) {
+        scratch <- file.path(directory, paste0("slot-", index, ".bin"))
+        other <- open_capture(scratch)
+        proxy <- namespace$open_message_output(other$stdout, other$stderr, function() FALSE)
+        cat("s", file = proxy)
+        close(proxy)
+        cat("m", file = main$stdout)
+        seal_capture(other)
+        close(other$stderr)
+        close(other$stdout)
+        frames <- read_frames(scratch)
+        stopifnot(
+            length(frames) == 2L,
+            frames[[1L]]$channel == 2L,
+            identical(frames[[1L]]$bytes, charToRaw("s"))
+        )
+    }
+    seal_capture(main)
+    close(main$stdout)
+    close(main$stderr)
+    frames <- read_frames(persistent)
+    stopifnot(length(frames) == 33L)
+    for (frame in frames[seq_len(32L)]) {
+        stopifnot(frame$channel == 1L, identical(frame$bytes, charToRaw("m")))
+    }
+})
+
 path <- file.path(directory, "interleaved.bin")
 capture <- open_capture(path)
 sink(capture$stdout)

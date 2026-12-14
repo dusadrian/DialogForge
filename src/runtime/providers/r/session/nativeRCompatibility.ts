@@ -54,10 +54,13 @@ export const prepareNativeRSession = async function(
     }
     const target = consoleTarget(platform, runtimePlatform);
     const library = path.join(root, target);
-    const file = platform === "win32" ? "dialogforgeruntime.dll" : "dialogforgeruntime.so";
-    const module = await fs.lstat(path.join(library, file)).catch(() => null);
-    if (!module?.isFile()) {
-        throw new Error(`This installation is missing the ${target} console adapter for R ${version}.`);
+    const extension = platform === "win32" ? ".dll" : ".so";
+    for (const name of ["dialogforgeruntime", "dialogforgeconnections", "dialogforgegraphics"]) {
+        const file = path.join(library, name + extension);
+        const module = await fs.lstat(file).catch(() => null);
+        if (!module?.isFile()) {
+            throw new Error(`This installation is missing the ${target} console adapter ${name} for R ${version}.`);
+        }
     }
     const selected = {
         ...clean, DM_R_HOME: home, DM_R_BIN: bin, DM_R_VERSION: version,

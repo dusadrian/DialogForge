@@ -1,7 +1,7 @@
 #define R_NO_REMAP
 #include <R.h>
 #include <Rinternals.h>
-#include <R_ext/Connections.h>
+#include "output-connection.h"
 #include <R_ext/Rdynload.h>
 #include <R_ext/Visibility.h>
 #include <stdint.h>
@@ -11,10 +11,6 @@
 
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
-#endif
-
-#if R_CONNECTIONS_VERSION != 1
-#error Unsupported R connection ABI for DialogForge output prototype
 #endif
 
 #define DF_FRAME_LIMIT 65536U
@@ -28,11 +24,6 @@ typedef struct {
     int failed;
     int sealed;
 } df_output_journal;
-
-typedef struct {
-    SEXP owner;
-    unsigned char channel;
-} df_output_connection;
 
 /* Host publication only: framing, sequence and seal belong to the writer below. */
 static int df_output_publish(df_output_journal *journal,
@@ -136,7 +127,7 @@ static void df_output_frame(df_output_journal *journal, unsigned char channel,
 static size_t df_output_write(const void *bytes, size_t size, size_t count,
                               Rconnection connection)
 {
-    df_output_connection *output = connection->private;
+    df_output_connection *output = df_output_state(connection);
     df_output_journal *journal = df_output_owner(output->owner);
     if (size && count > SIZE_MAX / size) {
         journal->failed = 1;
@@ -155,7 +146,7 @@ static size_t df_output_write(const void *bytes, size_t size, size_t count,
 
 static int df_output_flush(Rconnection connection)
 {
-    df_output_connection *output = connection->private;
+    df_output_connection *output = df_output_state(connection);
     df_output_journal *journal = df_output_owner(output->owner);
     if (!journal->file || journal->failed || journal->sealed) {
         return EOF;
@@ -167,41 +158,12 @@ static int df_output_flush(Rconnection connection)
     return 0;
 }
 
-static void df_output_destroy(Rconnection connection)
-{
-    df_output_connection *output = connection->private;
-    if (output) {
-        R_ReleaseObject(output->owner);
-        free(output);
-        connection->private = NULL;
-    }
-}
-
 static SEXP df_output_make_connection(SEXP owner, unsigned char channel)
 {
-    Rconnection connection;
-    SEXP result = PROTECT(R_new_custom_connection(
+    return df_open_output_connection(
         channel == 1 ? "DialogForge stdout prototype" : "DialogForge stderr prototype",
-        "w", "dialogforge_output", &connection
-    ));
-    df_output_connection *output = calloc(1, sizeof(*output));
-    if (!output) {
-        Rf_error("Cannot allocate DialogForge output connection.");
-    }
-    /* R owns connection destruction; preserve the shared owner until then. */
-    connection->private = output;
-    connection->destroy = df_output_destroy;
-    output->owner = owner;
-    output->channel = channel;
-    R_PreserveObject(owner);
-    connection->isopen = TRUE;
-    connection->canread = FALSE;
-    connection->canwrite = TRUE;
-    connection->write = df_output_write;
-    connection->fflush = df_output_flush;
-    /* Keep R's supplied formatted-write callback and native byte encoding. */
-    UNPROTECT(1);
-    return result;
+        "dialogforge_output", owner, channel, df_output_write, df_output_flush
+    );
 }
 
 SEXP df_output_open(SEXP path)

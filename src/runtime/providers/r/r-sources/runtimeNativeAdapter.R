@@ -1,24 +1,40 @@
-# The native frontend supplies the physical module. Source the same wrappers
-# that are compiled into the WebR archive in this session's R interpreter.
+# Load the physical interfaces independently. The full console requires all
+# three. Never substitute a module from the user's library or another session.
 runtime_load_native_adapter <- function(directory, sources) {
-    file <- file.path(directory, paste0("dialogforgeruntime", .Platform$dynlib.ext))
-    if (is.element("dialogforgeruntime", names(getLoadedDLLs()))) {
+    module_names <- c("dialogforgeruntime", "dialogforgeconnections", "dialogforgegraphics")
+    files <- file.path(directory, paste0(module_names, .Platform$dynlib.ext))
+    if (any(is.element(module_names, names(getLoadedDLLs())))) {
         stop("A different console adapter is already loaded.")
     }
-    module <- dyn.load(file, local = TRUE, now = TRUE)
-    if (!identical(normalizePath(module[["path"]]), normalizePath(file))) {
-        stop("Unexpected native console adapter path.")
+    if (!all(file.exists(files))) {
+        stop("Missing console module: ", basename(files[!file.exists(files)][1L]))
     }
 
-    runtime_bind_console_routines(module, sources)
+    modules <- lapply(files, function(file) {
+        module <- dyn.load(file, local = TRUE, now = TRUE)
+        if (
+            !identical(normalizePath(module[["path"]]), normalizePath(file)) ||
+            !identical(module[["dynamicLookup"]], FALSE)
+        ) {
+            stop("Unexpected native console module: ", file)
+        }
+        module
+    })
+    runtime_bind_console_routines(modules, sources)
 }
 
 
-runtime_bind_console_routines <- function(module, sources) {
+runtime_bind_console_routines <- function(modules, sources) {
     api <- new.env(parent = baseenv())
-    routines <- getDLLRegisteredRoutines(module)[[".Call"]]
-    for (name in names(routines)) {
-        assign(paste0("C_", name), routines[[name]], envir = api)
+    for (module in modules) {
+        routines <- getDLLRegisteredRoutines(module)[[".Call"]]
+        for (name in names(routines)) {
+            binding <- paste0("C_", name)
+            if (exists(binding, envir = api, inherits = FALSE)) {
+                stop("Duplicate native console operation: ", name)
+            }
+            assign(binding, routines[[name]], envir = api)
+        }
     }
     for (name in c("binding-info.R", "bounded-input.R", "output-capture.R")) {
         sys.source(file.path(sources, name), envir = api)

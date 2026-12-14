@@ -4,6 +4,6 @@
   "packageVersion": "0.1.3",
   "runtimeVersion": "4.6.0",
   "toolchainImage": "ghcr.io/r-wasm/webr:v0.6.0",
-  "sourceSha256": "2c5eb6ed9a776d66c5693b5e5412c34e18ccd3025639339cb0c5bad08b70cde0",
-  "archiveSha256": "ab85d6e77b59a8440defb212f3c639ba11bb876febb94fddce1d635991ccf25a"
+  "sourceSha256": "fa3425e543c12a603a2a90f59b68df5deddc73d4ce0a3639a80cf2e9e53b0696",
+  "archiveSha256": "fd621dc1c594548dd643c2ca6b9bca21afd64823cd880fc3179074db6680c1ac"
 }

@@ -67,7 +67,8 @@ $runtime = "$installed\resources\app.asar.unpacked\r-runtime"
 if (Test-Path "$runtime\native") { throw "Unexpected release-specific helper" }
 $hashes = @{}
 foreach ($file in @($setup, $app, "$installed\resources\app.asar",
-        "$runtime\hosts\win32-x64\dialogforge-r-host.exe", "$runtime\adapters\win32-x64\dialogforgeruntime.dll")) {
+        "$runtime\hosts\win32-x64\dialogforge-r-host.exe", "$runtime\adapters\win32-x64\dialogforgeruntime.dll",
+        "$runtime\adapters\win32-x64\dialogforgeconnections.dll", "$runtime\adapters\win32-x64\dialogforgegraphics.dll")) {
     $hashes[$file] = (Get-FileHash $file).Hash
     Write-Host "$file $($hashes[$file])"
 }

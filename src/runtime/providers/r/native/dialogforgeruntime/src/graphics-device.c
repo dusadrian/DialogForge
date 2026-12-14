@@ -4,11 +4,31 @@
 #include <R_ext/GraphicsEngine.h>
 #include <R_ext/GraphicsDevice.h>
 
+/* Capture only the identity fields. Geometry, clipping and any trailing
+ * engine-specific data do not belong to the observation. */
+#define DF_DRIVER_FIELDS(FIELD) \
+    FIELD(deviceSpecific) FIELD(activate) FIELD(circle) FIELD(clip) \
+    FIELD(deactivate) FIELD(locator) FIELD(line) FIELD(metricInfo) \
+    FIELD(mode) FIELD(newPage) FIELD(polygon) FIELD(polyline) \
+    FIELD(rect) FIELD(path) FIELD(raster) FIELD(cap) \
+    FIELD(size) FIELD(strWidth) FIELD(text) FIELD(onExit) \
+    FIELD(getEvent) FIELD(newFrameConfirm) FIELD(textUTF8) FIELD(strWidthUTF8) \
+    FIELD(eventHelper) FIELD(holdflush) FIELD(setPattern) FIELD(releasePattern) \
+    FIELD(setClipPath) FIELD(releaseClipPath) FIELD(setMask) FIELD(releaseMask) \
+    FIELD(defineGroup) FIELD(useGroup) FIELD(releaseGroup) FIELD(stroke) \
+    FIELD(fill) FIELD(fillStroke) FIELD(capabilities) FIELD(glyph)
+
+typedef struct {
+#define DF_DECLARE(field) __typeof__(((pDevDesc)0)->field) field;
+    DF_DRIVER_FIELDS(DF_DECLARE)
+#undef DF_DECLARE
+} df_driver_identity;
+
 typedef struct df_graphics_observation {
     pDevDesc device;
     int number;
     int closed;
-    DevDesc driver;
+    df_driver_identity driver;
     void (*original_close)(pDevDesc);
     SEXP token;
     struct df_graphics_observation *next;
@@ -22,47 +42,10 @@ static df_graphics_observation *observed_devices = NULL;
 static int df_graphics_driver_is_current(pDevDesc device,
     const df_graphics_observation *observation)
 {
-    const DevDesc *driver = &observation->driver;
-    return device->deviceSpecific == driver->deviceSpecific &&
-        device->activate == driver->activate &&
-        device->circle == driver->circle &&
-        device->clip == driver->clip &&
-        device->deactivate == driver->deactivate &&
-        device->locator == driver->locator &&
-        device->line == driver->line &&
-        device->metricInfo == driver->metricInfo &&
-        device->mode == driver->mode &&
-        device->newPage == driver->newPage &&
-        device->polygon == driver->polygon &&
-        device->polyline == driver->polyline &&
-        device->rect == driver->rect &&
-        device->path == driver->path &&
-        device->raster == driver->raster &&
-        device->cap == driver->cap &&
-        device->size == driver->size &&
-        device->strWidth == driver->strWidth &&
-        device->text == driver->text &&
-        device->onExit == driver->onExit &&
-        device->getEvent == driver->getEvent &&
-        device->newFrameConfirm == driver->newFrameConfirm &&
-        device->textUTF8 == driver->textUTF8 &&
-        device->strWidthUTF8 == driver->strWidthUTF8 &&
-        device->eventHelper == driver->eventHelper &&
-        device->holdflush == driver->holdflush &&
-        device->setPattern == driver->setPattern &&
-        device->releasePattern == driver->releasePattern &&
-        device->setClipPath == driver->setClipPath &&
-        device->releaseClipPath == driver->releaseClipPath &&
-        device->setMask == driver->setMask &&
-        device->releaseMask == driver->releaseMask &&
-        device->defineGroup == driver->defineGroup &&
-        device->useGroup == driver->useGroup &&
-        device->releaseGroup == driver->releaseGroup &&
-        device->stroke == driver->stroke &&
-        device->fill == driver->fill &&
-        device->fillStroke == driver->fillStroke &&
-        device->capabilities == driver->capabilities &&
-        device->glyph == driver->glyph;
+#define DF_COMPARE(field) if (device->field != observation->driver.field) { return 0; }
+    DF_DRIVER_FIELDS(DF_COMPARE)
+#undef DF_COMPARE
+    return 1;
 }
 
 /* Traverse only live slots through R's public device API, never an unchecked
@@ -165,7 +148,9 @@ SEXP df_observe_graphics_device(SEXP which)
     SEXP token = PROTECT(R_MakeExternalPtr(NULL, tag, R_NilValue));
     df_graphics_observation *observation = R_Calloc(1, df_graphics_observation);
     observation->device = device;
-    observation->driver = *device;
+#define DF_CAPTURE(field) observation->driver.field = device->field;
+    DF_DRIVER_FIELDS(DF_CAPTURE)
+#undef DF_CAPTURE
     observation->number = number;
     observation->original_close = device->close;
     observation->token = token;
