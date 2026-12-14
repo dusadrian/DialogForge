@@ -5,6 +5,10 @@ on:
   pull_request:
   workflow_dispatch:
     inputs:
+      windows_products:
+        description: Verify unchanged local Windows installers without publishing
+        type: boolean
+        default: false
       windows_only:
         description: Run the installed Windows console checks only
         type: boolean
@@ -15,7 +19,7 @@ permissions:
 
 jobs:
   console-command-parity:
-    if: ${{ !inputs.windows_only }}
+    if: ${{ !inputs.windows_only && !inputs.windows_products }}
     name: Console command parity (R ${{ matrix.r }} and WebR)
     strategy:
       fail-fast: false
@@ -63,7 +67,7 @@ jobs:
 
   installed-r:
     name: Installed R ${{ matrix.r }} on ${{ matrix.os }}
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && !inputs.windows_products
     strategy:
       fail-fast: false
       matrix:
@@ -110,4 +114,40 @@ jobs:
         if: always()
         with:
           name: installed-r-${{ matrix.os }}-${{ matrix.r }}
+          path: artifacts/console-command-parity/
+
+  windows-products:
+    if: inputs.windows_products
+    runs-on: windows-2025
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - product: DialogQCA
+            revision: 0d65aeda4231752acab5212cbf4696413303c225
+          - product: DialogR
+            revision: b796362043b0b91dcb088243bac27747b245f8dd
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v5
+        with:
+          repository: RODA/${{ matrix.product }}
+          ref: ${{ matrix.revision }}
+          path: external-product
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Build once and test installed console across R upgrades and rollback
+        shell: pwsh
+        run: ./scripts/check-windows-installed-product.ps1 -Product "${{ matrix.product }}"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: installed-${{ matrix.product }}
           path: artifacts/console-command-parity/

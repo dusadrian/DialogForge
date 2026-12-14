@@ -313,6 +313,28 @@ const waitForConsoleReady = async function(page, timeoutMs) {
 };
 
 
+const verifyInstalledR = async function(page, timeoutMs) {
+    const { runConsoleCommand } = require("../tests/support/console-interactions");
+    const expected = process.env.DIALOGFORGE_EXPECT_R_VERSION;
+    const commands = [
+        'stopifnot(identical(normalizePath(R.home()),normalizePath(Sys.getenv("DIALOGFORGE_EXPECT_R_HOME"))))',
+        'stopifnot(!("dialogforgeruntime" %in% loadedNamespaces()))'
+    ];
+    if (process.env.DIALOGFORGE_EXPECT_QCA === "1") {
+        commands.push('library(QCA)',
+            'tt <- QCA::truthTable(LC, outcome="SURV", conditions="DEV,URB,LIT", incl.cut=0.8)',
+            'stopifnot(nrow(tt$tt) > 0, length(QCA::minimize(tt)$solution) > 0)',
+            'rm(tt)');
+    }
+    commands.push('cat("Verified", as.character(getRversion()), Sys.getpid(), "\\n")');
+    await runConsoleCommand(page, "{ " + commands.join("; ") + " }");
+    const text = await page.locator("#consoleTerminal").innerText();
+    assert.ok(text.includes("Verified " + expected + " "), text.slice(-1500));
+    console.log("Verified selected R home and version " + expected);
+    await clearConsoleForParity(page, timeoutMs);
+};
+
+
 const runNative = async function(options, report, temporaryRoot) {
     let app;
     let page;
@@ -355,6 +377,9 @@ const runNative = async function(options, report, temporaryRoot) {
         assert.equal(fs.existsSync(path.join(temporaryRoot, "dist")), false);
         report.native.pageUrl = page.url();
         report.native.launchDirectory = temporaryRoot;
+        if (process.env.DIALOGFORGE_EXPECT_R_VERSION) {
+            await verifyInstalledR(page, options.timeoutMs);
+        }
         await runConsoleCommandParity(page, {
             cases: options.cases,
             timeoutMs: options.timeoutMs,
