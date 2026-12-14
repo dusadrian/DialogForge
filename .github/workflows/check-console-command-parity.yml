@@ -83,7 +83,27 @@ jobs:
         with:
           node-version: 24
           cache: npm
+      # The Intel runner can spend the entire job building Homebrew utilities
+      # for R CMD check. We only need CRAN R and its C headers for this suite.
+      - name: Install Intel R from the signed CRAN package
+        if: matrix.os == 'macos-15-intel'
+        env:
+          SELECTED_R: ${{ matrix.r }}
+        run: |
+          version="$SELECTED_R"
+          if [[ "$version" == release ]]; then
+            version=$(curl --retry 3 -fsSL https://api.r-hub.io/rversions/r-release | jq -r .version)
+          fi
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          curl --retry 3 -fsSL "https://cran.r-project.org/bin/macosx/big-sur-x86_64/base/R-$version-x86_64.pkg" -o "$RUNNER_TEMP/R.pkg"
+          pkgutil --check-signature "$RUNNER_TEMP/R.pkg"
+          sudo installer -pkg "$RUNNER_TEMP/R.pkg" -target /
+          echo "/Library/Frameworks/R.framework/Resources/bin" >> "$GITHUB_PATH"
+          echo "R_LIBS_USER=$RUNNER_TEMP/library" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/library"
+          /Library/Frameworks/R.framework/Resources/bin/Rscript --vanilla -e "stopifnot(as.character(getRversion()) == '$version')"
       - uses: r-lib/actions/setup-r@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05
+        if: matrix.os != 'macos-15-intel'
         with:
           r-version: ${{ matrix.r }}
           use-public-rspm: false

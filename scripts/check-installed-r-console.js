@@ -30,6 +30,9 @@ const check = async function(temporary) {
         const compiler = windows ? path.join(env.DM_R_BIN, "R.exe") : binary;
         execFileSync(compiler, ["CMD", "SHLIB", source], { ...options, cwd: temporary });
         env.DIALOGFORGE_ALTREP_PROBE_DLL = path.join(temporary, windows ? "altrepprobe.dll" : "altrepprobe.so");
+        fs.copyFileSync(path.join(__dirname, "console-observation.c"), path.join(temporary, "observation.c"));
+        execFileSync(compiler, ["CMD", "SHLIB", "observation.c"], { ...options, cwd: temporary });
+        env.DIALOGFORGE_STORAGE_PROBE_DLL = path.join(temporary, windows ? "observation.dll" : "observation.so");
     }
     const cases = fs.readdirSync(__dirname).filter(name => /^check-.*\.R$/.test(name)).sort();
     for (const script of cases) {

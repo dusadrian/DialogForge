@@ -249,6 +249,9 @@ workspace_digest_func <- tryCatch({
 
 workspace_value_hash <- function(value) {
     runtime_diagnostic_count("value_hashes")
+    # Version 2 asks compact sequences for their full data pointer. Version 3
+    # lets R serialize the stored representation without expanding the vector.
+    # Keep both hashes on the same serialization protocol.
     if (is.function(workspace_digest_func)) {
         # digest owns this serialization internally; do not serialize again
         # solely to turn an unavailable byte count into a misleading estimate.
@@ -257,7 +260,8 @@ workspace_value_hash <- function(value) {
             workspace_digest_func(
                 value,
                 algo = "xxhash64",
-                serialize = TRUE
+                serialize = TRUE,
+                serializeVersion = 3L
             ),
             error = function(error) ""
         )
@@ -266,7 +270,7 @@ workspace_value_hash <- function(value) {
     }
 
     raw_value <- tryCatch(
-        serialize(value, NULL, ascii = FALSE, version = 2L),
+        serialize(value, NULL, ascii = FALSE, version = 3L),
         error = function(error) raw(0)
     )
 

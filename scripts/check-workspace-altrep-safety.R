@@ -54,6 +54,35 @@ local({
     assign(name, 1:3, .GlobalEnv)
     stopifnot(identical(runtime$workspace_snapshot()$variables[[1]]$display_value, "1, 2, 3"))
 
+    # Exercise Positron's locked-wrapper case and measure storage before and
+    # after each observation. Only the diagnostic DLL reads reference counts.
+    storage_probe <- Sys.getenv("DIALOGFORGE_STORAGE_PROBE_DLL")
+    if (nzchar(storage_probe)) {
+        measure <- getNativeSymbolInfo("observe_storage", PACKAGE = dyn.load(storage_probe))
+        observe <- function() .Call(measure, get(name, .GlobalEnv, inherits = FALSE))
+        original_digest <- runtime$workspace_digest_func
+        for (hash in list(original_digest, NULL)) {
+            runtime$workspace_digest_func <- hash
+            for (expression in list(
+                quote(drop(matrix(as.double(1:64), ncol = 1))),
+                quote(1:100000)
+            )) {
+                assign(name, eval(expression), .GlobalEnv)
+                before <- observe()
+                snapshot <- runtime$workspace_snapshot()
+                stopifnot(identical(before, observe()))
+                a <- get(name, .GlobalEnv) + 1
+                locked <- observe()
+                update <- runtime$collect_workspace_update(runtime$workspace_state_from_snapshot(snapshot))
+                stopifnot(identical(locked, observe()))
+                b <- get(name, .GlobalEnv) + 2
+                stopifnot(identical(b, a + 1))
+            }
+        }
+        runtime$workspace_digest_func <- original_digest
+        cat("Workspace observation preserved backing storage, reference counts and materialization.\n")
+    }
+
     # Base attribute assignment wraps long compact sequences. These are stock
     # R representations, not foreign callback-backed ALTREP implementations.
     for (candidate in list(
