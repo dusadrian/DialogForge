@@ -178,6 +178,38 @@ const verifyExistingStartupStillCompletesProductStartup = async function () {
 };
 
 
+const verifyStartupFocus = async function () {
+    const frame = global.requestAnimationFrame;
+    const previousDocument = global.document;
+    try {
+        for (const interaction of ["pointerdown", "keydown", null]) {
+            global.document = new EventTarget();
+            let focusCount = 0;
+            const bindings = createBindings(
+                compositionWithSession(runtimeSession("ready")), runtimeSession("ready"), []
+            );
+            bindings.focusVisibleCommandInput = () => { focusCount++; };
+            global.requestAnimationFrame = function(callback) {
+                if (interaction) {
+                    global.document.dispatchEvent(new Event(interaction));
+                }
+                callback();
+                return 0;
+            };
+            await createMainStartupController(bindings).start();
+            assert.equal(focusCount, interaction ? 1 : 4,
+                "Late startup focus must yield to user input: " + interaction);
+        }
+    } finally {
+        global.requestAnimationFrame = frame;
+        if (previousDocument === undefined) {
+            delete global.document;
+        } else {
+            global.document = previousDocument;
+        }
+    }
+};
+
 const main = async function () {
     const originalRequestAnimationFrame = global.requestAnimationFrame;
     const originalSetTimeout = global.setTimeout;
@@ -198,6 +230,7 @@ const main = async function () {
         await verifyAuthoritativeReadyStateReplacesCompositionHint();
         await verifyExistingStartupStillCompletesProductStartup();
         await verifyPromptWaitsForProductStartup();
+        await verifyStartupFocus();
     }
     finally {
         global.requestAnimationFrame = originalRequestAnimationFrame;
