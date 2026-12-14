@@ -1,7 +1,6 @@
 "use strict";
 
 const assert = require("node:assert/strict");
-const net = require("node:net");
 const { EventEmitter } = require("node:events");
 const { createRuntimeControlClient } = require("../dist/src/runtime/providers/r/protocol/runtimeControlClient");
 
@@ -17,7 +16,6 @@ const boundedWait = async function(work) {
 };
 
 const withSocket = async function(check, writeTimeoutMs = 1000) {
-    const original = net.createConnection;
     const socket = new EventEmitter();
     const writes = [];
     const callbacks = [];
@@ -25,6 +23,9 @@ const withSocket = async function(check, writeTimeoutMs = 1000) {
     socket.destroyed = false;
     socket.setNoDelay = () => {};
     socket.unref = () => {};
+    socket.resume = () => {
+        assert.ok(socket.listenerCount("data"), "Bind the reader before resuming the connection");
+    };
     socket.destroy = () => {
         if (!socket.destroyed) {
             socket.destroyed = true;
@@ -39,11 +40,10 @@ const withSocket = async function(check, writeTimeoutMs = 1000) {
         waiters.get(writes.length)?.();
         return false; // Backpressure: acceptance is not write completion.
     };
-    net.createConnection = (_options, connected) => {
-        queueMicrotask(connected);
-        return socket;
-    };
-    const client = createRuntimeControlClient({ host: "unused", port: 1 }, { writeTimeoutMs });
+    const client = createRuntimeControlClient({ host: "unused", port: 1 }, {
+        writeTimeoutMs,
+        connectSocket: async () => socket
+    });
     const waitForWrites = async (count) => {
         if (writes.length < count) {
             await boundedWait(new Promise((resolve) => waiters.set(count, resolve)));
@@ -56,7 +56,6 @@ const withSocket = async function(check, writeTimeoutMs = 1000) {
         await check({ client, socket, writes, callbacks, waitForWrites, respond });
     } finally {
         client.detach();
-        net.createConnection = original;
     }
 };
 
