@@ -38,7 +38,7 @@ const stock = function(binary, mode) {
         async function(child, wait, transcript) {
             // Same command, echoed bytes and private-control traffic in both cases.
             child.stdin.write('local({cat("begin", "case", sep=""); flush.console(); '
-                + 'if(Sys.getenv("DF_READ")=="yes") { x <- readline(""); cat("reply", x) } '
+                + 'if(Sys.getenv("DF_READ")=="yes") { x <- readLines(stdin(), n=1L); cat("reply", x) } '
                 + 'else Sys.sleep(60) })\n');
             await wait("begincase");
             await pause(500);
@@ -62,11 +62,11 @@ const compare = async function() {
     const code = [
         'n <- source("scripts/native-r-test-library.R", local=TRUE)$value()',
         'pid <- Sys.getpid()',
-        'result <- tryCatch(n$with_runtime_console_input(function() readline(""), function(prompt) {',
+        'result <- tryCatch(n$with_runtime_console_input(function() readLines(stdin(), n=1L), function(prompt) {',
         'cat("READ_CALLBACK\\n"); flush.console(); n$read_runtime_console_line("", host_transport=TRUE)',
         '}), interrupt=function(e) "interrupted")',
         'stopifnot(result == "interrupted", !interactive(), pid == Sys.getpid())',
-        'stopifnot(n$with_runtime_console_input(function() readline(""), function(prompt) "again") == "again")',
+        'stopifnot(n$with_runtime_console_input(function() readLines(stdin(), n=1L), function(prompt) "again") == "again")',
         'cat("RECOVERED", pid, 6*7, "\\n")'
     ].join("\n");
     await observe(host.command, ["--vanilla", "--slave", "-e", code], host.env,

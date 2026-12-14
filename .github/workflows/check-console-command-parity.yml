@@ -104,11 +104,17 @@ jobs:
       - run: node scripts/check-r-console-adapters.js
       - run: node scripts/check-windows-runtime-host-selection.js
       - run: npm run test:console:installed
+      - name: Exercise the rendered native console
+        shell: bash
+        run: |
+          display=()
+          if [[ "$RUNNER_OS" == Linux ]]; then display=(xvfb-run -a); fi
+          "${display[@]}" node scripts/verify-console-command-parity.js --host native --timeout-ms 30000
       - name: Compare stock Rterm and callback reads
         if: runner.os == 'Windows'
         run: node scripts/check-windows-console-read.js
       - name: Compare the Positron Ark kernel on the same R installation
-        if: runner.os == 'Windows' && inputs.windows_only
+        if: always() && !cancelled() && runner.os == 'Windows' && inputs.windows_only
         shell: pwsh
         run: |
           $archive = "$env:RUNNER_TEMP/ark.zip"
@@ -122,12 +128,6 @@ jobs:
           $env:R_HOME = (Rscript --vanilla -e 'cat(R.home())')
           $env:PATH = "$env:R_HOME/bin/x64;$env:PATH"
           python scripts/check-ark-console.py $ark
-      - name: Exercise the rendered native console
-        shell: bash
-        run: |
-          display=()
-          if [[ "$RUNNER_OS" == Linux ]]; then display=(xvfb-run -a); fi
-          "${display[@]}" node scripts/verify-console-command-parity.js --host native --timeout-ms 30000
       - uses: actions/upload-artifact@v4
         if: always()
         with:
