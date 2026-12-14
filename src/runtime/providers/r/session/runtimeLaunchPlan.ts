@@ -1,7 +1,7 @@
 import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
-import { resolveWindowsRConsoleHost } from "./windowsRConsoleHost";
+import { prepareNativeRSession } from "./nativeRCompatibility";
 
 
 export interface RRuntimeLaunchPlanOptions {
@@ -33,6 +33,8 @@ export const requiredRuntimeSourceFileNames = [
     "backend.R",
     "dependencies.R",
     "runtimeInitialization.R",
+    "runtimeNativePreflight.R",
+    "runtimeNativeAdapter.R",
     "runtimePrelude.R",
     "runtimeBindingInspection.R",
     "runtimeDiagnostics.R",
@@ -306,21 +308,13 @@ export const normalizeRRuntimeLocaleEnvironment = function(
 };
 
 
-export const createRRuntimeLaunchPlan = function(options: RRuntimeLaunchPlanOptions): RRuntimeLaunchPlan {
+export const createRRuntimeLaunchPlan = async function(options: RRuntimeLaunchPlanOptions): Promise<RRuntimeLaunchPlan> {
     const rootDir = normalizeRootDir(options.rootDir);
     const workingDirectory = resolveRuntimeWorkingDirectory(rootDir);
     const platform = options.platform || process.platform;
     const env = options.env || process.env;
     const runtimeSourceDir = options.runtimeSourceDir || resolveRuntimeSourceDir(rootDir);
     const launcherPath = path.join(runtimeSourceDir, "runtimeControlLauncher.R");
-    const paths = createRuntimeTempPaths(rootDir);
-    const sessionKind = options.sessionKind === "dedicated" ? "dedicated" : "interactive";
-    const boundedInput = env.DIALOGFORGE_BOUNDED_INPUT_PROTOTYPE === "1";
-    const orderedOutput = env.DIALOGFORGE_ORDERED_OUTPUT_PROTOTYPE !== "0";
-    const orderedOutputDirectory = orderedOutput ? path.join(paths.tempDir, "ordered-output") : "";
-    if (orderedOutput) {
-        fs.mkdirSync(orderedOutputDirectory, { mode: 0o700 });
-    }
     const baseEnv: Record<string, string> = {};
 
     Object.keys(env).forEach((name) => {
@@ -338,13 +332,19 @@ export const createRRuntimeLaunchPlan = function(options: RRuntimeLaunchPlanOpti
         platform
     );
     const helperRoot = toUnpackedAsarPath([
-        path.join(rootDir, "r-runtime", "native"),
-        path.join(rootDir, "dist", "r-runtime", "native")
+        path.join(rootDir, "r-runtime", "adapters"),
+        path.join(rootDir, "dist", "r-runtime", "adapters")
     ].find((candidate) => fs.existsSync(toUnpackedAsarPath(candidate)))
-        || path.join(rootDir, "dist", "r-runtime", "native"));
-    const nativeHost = platform === "win32"
-        ? resolveWindowsRConsoleHost(command, runtimeEnv, helperRoot)
-        : { command, env: runtimeEnv };
+        || path.join(rootDir, "dist", "r-runtime", "adapters"));
+    const nativeHost = await prepareNativeRSession(command, runtimeEnv, helperRoot, platform, runtimeSourceDir);
+    const paths = createRuntimeTempPaths(rootDir);
+    const sessionKind = options.sessionKind === "dedicated" ? "dedicated" : "interactive";
+    const boundedInput = env.DIALOGFORGE_BOUNDED_INPUT_PROTOTYPE === "1";
+    const orderedOutput = env.DIALOGFORGE_ORDERED_OUTPUT_PROTOTYPE !== "0";
+    const orderedOutputDirectory = orderedOutput ? path.join(paths.tempDir, "ordered-output") : "";
+    if (orderedOutput) {
+        fs.mkdirSync(orderedOutputDirectory, { mode: 0o700 });
+    }
 
     return {
         command: nativeHost.command,
@@ -368,9 +368,6 @@ export const createRRuntimeLaunchPlan = function(options: RRuntimeLaunchPlanOpti
             DM_ORDERED_OUTPUT_ENABLED: orderedOutput ? "1" : "0",
             DM_ORDERED_OUTPUT_DIR: orderedOutputDirectory,
             DM_ORDERED_OUTPUT_SESSION: orderedOutput ? createToken() : "",
-            DM_RUNTIME_INSPECTION_ROOT: helperRoot,
-            DM_RUNTIME_TRANSPORT_ROOT: helperRoot,
-            DM_RUNTIME_OUTPUT_ROOT: helperRoot,
             DM_PROFILE_RUNTIME_CONTROL_PATH: options.profileRuntimeControlPath || ""
         }),
         runtimeSourceDir,

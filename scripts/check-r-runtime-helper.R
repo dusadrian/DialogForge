@@ -2,11 +2,12 @@ local({
     library <- Sys.getenv("DIALOGFORGE_TEST_INSPECTION_LIBRARY", unset = "")
     helper <- if (is.element("dialogforgeruntime", loadedNamespaces())) {
         asNamespace("dialogforgeruntime")
+    } else {
+        source("scripts/native-r-test-library.R", local = TRUE)$value(library = library)
     }
-    else {
-        loadNamespace("dialogforgeruntime", lib.loc = library)
+    if (isNamespace(helper)) {
+        stopifnot(identical(as.character(getNamespaceVersion(helper)), "0.1.3"))
     }
-    stopifnot(identical(as.character(getNamespaceVersion(helper)), "0.1.3"))
     exports <- c(
         "binding_info", "closure_is_compiled", "rebind_compiled_closure",
         "stored_list_fields", "stored_graph_is_inspectable",
@@ -17,7 +18,12 @@ local({
         "open_output_capture", "seal_output_capture", "abort_output_capture",
         "open_message_output"
     )
-    stopifnot(identical(sort(getNamespaceExports(helper)), sort(exports)))
+    public <- if (isNamespace(helper)) {
+        getNamespaceExports(helper)
+    } else {
+        ls(helper, pattern = "^[a-z]")
+    }
+    stopifnot(identical(sort(public), sort(exports)))
     stopifnot(all(vapply(exports, function(name) {
         is.function(get(name, envir = helper, inherits = FALSE))
     }, logical(1))))

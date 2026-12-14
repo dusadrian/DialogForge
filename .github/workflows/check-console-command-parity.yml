@@ -4,13 +4,23 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+    inputs:
+      windows_only:
+        description: Run the installed Windows console checks only
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
   console-command-parity:
-    name: Console command parity (native R and WebR)
+    if: ${{ !inputs.windows_only }}
+    name: Console command parity (R ${{ matrix.r }} and WebR)
+    strategy:
+      fail-fast: false
+      matrix:
+        r: ['4.5.3', '4.6.1', 'release']
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -23,7 +33,7 @@ jobs:
 
       - uses: r-lib/actions/setup-r@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05
         with:
-          r-version: '4.6.1'
+          r-version: ${{ matrix.r }}
           use-public-rspm: false
 
       - name: Install display dependencies
@@ -48,5 +58,56 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: console-command-parity
+          name: console-command-parity-${{ matrix.r }}
+          path: artifacts/console-command-parity/
+
+  installed-r:
+    name: Installed R ${{ matrix.r }} on ${{ matrix.os }}
+    if: github.event_name == 'workflow_dispatch'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(inputs.windows_only && '["windows-2025"]' || '["windows-2025","macos-15","macos-15-intel","ubuntu-24.04","ubuntu-24.04-arm"]') }}
+        r: ['4.5.3', '4.6.1', 'release']
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - uses: r-lib/actions/setup-r@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05
+        with:
+          r-version: ${{ matrix.r }}
+          use-public-rspm: false
+      - name: Install display dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb libgtk-3-0 libnss3 libasound2t64
+      - run: npm ci
+      - name: Prepare the selected R
+        shell: Rscript {0}
+        run: |
+          packages <- c("later", "jsonlite", "cli", "rlang", "digest", "declared")
+          install.packages(packages, repos = "https://cloud.r-project.org")
+          stopifnot(all(vapply(packages, requireNamespace, logical(1), quietly = TRUE)))
+          binary <- if (.Platform$OS.type == "windows") "Rterm.exe" else "R"
+          cat("DIALOGFORGE_R_BINARY=", file.path(R.home("bin"), binary), "\n",
+              file = Sys.getenv("GITHUB_ENV"), append = TRUE, sep = "")
+      - run: node scripts/build-desktop.js
+      - run: node scripts/check-r-console-adapters.js
+      - run: node scripts/check-windows-runtime-host-selection.js
+      - run: npm run test:console:installed
+      - name: Exercise the rendered native console
+        shell: bash
+        run: |
+          display=()
+          if [[ "$RUNNER_OS" == Linux ]]; then display=(xvfb-run -a); fi
+          "${display[@]}" node scripts/verify-console-command-parity.js --host native --timeout-ms 30000
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: installed-r-${{ matrix.os }}-${{ matrix.r }}
           path: artifacts/console-command-parity/

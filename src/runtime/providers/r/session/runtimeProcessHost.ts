@@ -18,6 +18,7 @@ import {
 } from "../protocol/runtimeControlClient";
 import type { RRuntimeLaunchPlan } from "./runtimeLaunchPlan";
 import { createRuntimeControlDiagnostics } from "../protocol/runtimeControlDiagnostics";
+import { createWindowsRControlListener, type WindowsRControlListener } from "./windowsRControlListener";
 import { readRStartupOutput, hasRStartupPrompt } from "./rStartupOutput";
 import { releaseOwnedRuntimeResource } from "../../../session/runtimeResourceRelease";
 import { runOwnedRuntimeStartupStage } from "../../../session/runtimeStartupStage";
@@ -68,6 +69,7 @@ export const createRRuntimeProcessHost = function(
     let plan: RRuntimeLaunchPlan | null = null;
     let meta: RRuntimeControlMeta | null = null;
     let client: ReturnType<typeof createRuntimeControlClient> | null = null;
+    let localListener: WindowsRControlListener | undefined;
     let startupPromise: Promise<RuntimeSessionSnapshot> | null = null;
     let lifecycleGeneration = 0;
     let unregisterEmergencyTermination: (() => void) | null = null;
@@ -125,6 +127,8 @@ export const createRRuntimeProcessHost = function(
         const activeChild = child;
         const activeMeta = meta;
         const unregisterActiveTermination = unregisterEmergencyTermination;
+        localListener?.close();
+        localListener = undefined;
 
         if (client) {
             client.detach();
@@ -179,7 +183,8 @@ export const createRRuntimeProcessHost = function(
         snapshot: RuntimeSessionSnapshot,
         generation: number
     ): Promise<RuntimeSessionSnapshot> {
-        let activePlan: RRuntimeLaunchPlan;
+        let activePlan: RRuntimeLaunchPlan | undefined;
+        let activeListener: WindowsRControlListener | undefined;
         const diagnostics = createRuntimeControlDiagnostics("native");
         const lifecycleRequest = { id: "lifecycle", method: "runtime.start" };
         diagnostics.record(lifecycleRequest, "startup.started");
@@ -191,7 +196,15 @@ export const createRRuntimeProcessHost = function(
                 discard: removeRuntimeFiles
             });
             diagnostics.record(lifecycleRequest, "startup.plan_ready");
+            if (process.platform === "win32") {
+                activeListener = await runOwnedRuntimeStartupStage({
+                    isCurrent: () => generation === lifecycleGeneration,
+                    run: createWindowsRControlListener,
+                    discard: (listener) => listener.close()
+                });
+            }
         } catch (error) {
+            removeRuntimeFiles(activePlan ?? null);
             return Object.assign({}, snapshot, {
                 status: "failed",
                 connection: "runtime-control",
@@ -202,10 +215,17 @@ export const createRRuntimeProcessHost = function(
         }
 
         if (generation !== lifecycleGeneration) {
+            activeListener?.close();
             removeRuntimeFiles(activePlan);
             return stoppedSnapshot(snapshot);
         }
 
+        localListener = activeListener;
+        if (activeListener) {
+            activePlan.env.DM_RUNTIME_CONTROL_CONNECT_BACK = "1";
+            activePlan.env.DM_RUNTIME_CONTROL_PORT = String(activeListener.port);
+            activePlan.env.DM_RUNTIME_CONTROL_TOKEN = activeListener.token;
+        }
         plan = activePlan;
         let startupPending = true;
         let reportStartupFailure: (message: string) => void = () => {};
@@ -294,6 +314,7 @@ export const createRRuntimeProcessHost = function(
         });
         spawnedChild.once("exit", (code, signal) => {
             const isCurrentProcess = child === spawnedChild;
+            activeListener?.close();
 
             void terminateProcessTree({
                 pid: spawnedChild.pid,
@@ -308,6 +329,7 @@ export const createRRuntimeProcessHost = function(
             if (isCurrentProcess) {
                 unregisterEmergencyTermination?.();
                 unregisterEmergencyTermination = null;
+                localListener = undefined;
                 child = null;
                 meta = null;
                 plan = null;
@@ -347,7 +369,8 @@ export const createRRuntimeProcessHost = function(
             return stoppedSnapshot(snapshot);
         }
 
-        if (!nextMeta || nextMeta.ok !== true || !nextMeta.port) {
+        if (!nextMeta || nextMeta.ok !== true || !nextMeta.port
+            || (activeListener && (nextMeta.port !== activeListener.port || nextMeta.token !== activeListener.token))) {
             const message = createStartupFailureMessage(
                 String(
                     nextMeta?.error ||
@@ -393,6 +416,7 @@ export const createRRuntimeProcessHost = function(
         diagnostics.record(lifecycleRequest, "startup.runtime_ready", Number(meta.pid || 0));
         replaceClient(createRuntimeControlClient(meta, {
             onEvent: options.onRuntimeEvent,
+            connectSocket: activeListener?.connect,
             diagnostics
         }));
         await runOwnedRuntimeStartupStage({

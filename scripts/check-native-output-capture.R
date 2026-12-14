@@ -1,8 +1,6 @@
-library_path <- Sys.getenv("DIALOGFORGE_OUTPUT_LIBRARY")
-if (!nzchar(library_path)) {
-    stop("Set DIALOGFORGE_OUTPUT_LIBRARY to the isolated prototype library.")
-}
-namespace <- loadNamespace("dialogforgeruntime", lib.loc = library_path)
+namespace <- source("scripts/native-r-test-library.R", local = TRUE)$value(
+    library = Sys.getenv("DIALOGFORGE_OUTPUT_LIBRARY")
+)
 open_capture <- get("open_output_capture", envir = namespace)
 seal_capture <- get("seal_output_capture", envir = namespace)
 abort_capture <- get("abort_output_capture", envir = namespace)
@@ -125,6 +123,7 @@ script <- sub("^--file=", "", args[startsWith(args, "--file=")][[1L]])
 root <- dirname(dirname(normalizePath(script)))
 sources <- file.path(root, "src/runtime/providers/r/r-sources")
 fixture <- new.env(parent = baseenv())
+fixture$runtime_native_api <- namespace
 fixture$`%||%` <- function(value, fallback) if (is.null(value)) fallback else value
 sys.source(file.path(sources, "runtimeWarningCore.R"), envir = fixture)
 sys.source(file.path(sources, "runtimeDispatchCore.R"), envir = fixture)

@@ -1,12 +1,10 @@
 args <- commandArgs(trailingOnly = FALSE)
 script <- sub("^--file=", "", args[startsWith(args, "--file=")][[1L]])
 root <- dirname(dirname(normalizePath(script)))
-library_path <- Sys.getenv("DIALOGFORGE_TRANSPORT_LIBRARY")
-if (!nzchar(library_path)) {
-    stop("Set DIALOGFORGE_TRANSPORT_LIBRARY to the isolated prototype library.")
-}
-loadNamespace("dialogforgeruntime", lib.loc = library_path)
-read_request <- getExportedValue("dialogforgeruntime", "read_bounded_runtime_request")
+api <- source(file.path(root, "scripts/native-r-test-library.R"), local = TRUE)$value(
+    root, Sys.getenv("DIALOGFORGE_TRANSPORT_LIBRARY")
+)
+read_request <- api$read_bounded_runtime_request
 
 with_binary_input <- function(bytes, check) {
     path <- tempfile("dialogforge-bounded-input-")
@@ -49,7 +47,7 @@ with_binary_input(charToRaw("\n"), function(connection) {
         stopifnot(inherits(try(read_request(connection, limit), silent = TRUE), "try-error"))
     }
 })
-write_frame <- getExportedValue("dialogforgeruntime", "write_checked_runtime_frame")
+write_frame <- api$write_checked_runtime_frame
 output_path <- tempfile("dialogforge-checked-output-")
 output <- file(output_path, open = "wb", blocking = TRUE)
 tryCatch({

@@ -1,5 +1,6 @@
 sources <- "src/runtime/providers/r/r-sources"
 runtime <- new.env(parent = baseenv())
+runtime$runtime_native_api <- source("scripts/native-r-test-library.R", local = TRUE)$value()
 runtime$`%||%` <- function(value, fallback) {
     if (is.null(value)) {
         return(fallback)

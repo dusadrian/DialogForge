@@ -4,23 +4,13 @@ local({
     script <- sub("^--file=", "", arguments[startsWith(arguments, "--file=")][[1L]])
     root <- dirname(dirname(normalizePath(script)))
     sources <- file.path(root, "src/runtime/providers/r/r-sources")
-    library <- Sys.getenv("DIALOGFORGE_OUTPUT_LIBRARY", unset = "")
-    if (!nzchar(library)) {
-        library <- Sys.getenv("DIALOGFORGE_TEST_INSPECTION_LIBRARY", unset = "")
-    }
-    if (!nzchar(library)) {
-        library <- file.path(
-            root, "dist/r-runtime/native",
-            paste(R.version$platform, getRversion(), sep = "-")
-        )
-    }
-    helper <- loadNamespace("dialogforgeruntime", lib.loc = library)
-    stopifnot(
-        identical(as.character(getNamespaceVersion(helper)), "0.1.3"),
-        exists("open_message_output", envir = helper, inherits = FALSE)
+    helper <- source(file.path(root, "scripts/native-r-test-library.R"), local = TRUE)$value(
+        root, Sys.getenv("DIALOGFORGE_OUTPUT_LIBRARY", Sys.getenv("DIALOGFORGE_TEST_INSPECTION_LIBRARY"))
     )
+    stopifnot(exists("open_message_output", envir = helper, inherits = FALSE))
 
     runtime <- new.env(parent = globalenv())
+    runtime$runtime_native_api <- helper
     runtime$opts <- list()
     runtime$app_env <- runtime
     for (name in c(

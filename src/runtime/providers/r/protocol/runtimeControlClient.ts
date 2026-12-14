@@ -57,6 +57,7 @@ export interface RRuntimeControlResponse {
 }
 
 export interface RRuntimeControlClientOptions {
+    connectSocket?: () => Promise<net.Socket>;
     writeTimeoutMs?: number;
     maxOutstandingRequests?: number;
     maxRetainedEventBytes?: number;
@@ -388,11 +389,12 @@ export const createRuntimeControlClient = function(
             }
         });
         sock.on("error", () => {
+            if (socket !== sock) return;
             failPending("runtime-session-socket-error");
         });
         sock.on("close", () => {
+            if (socket !== sock) return;
             socket = null;
-            connectPromise = null;
             failPending("runtime-session-socket-closed");
         });
     };
@@ -406,29 +408,24 @@ export const createRuntimeControlClient = function(
             return connectPromise;
         }
 
-        const nextConnectPromise = new Promise<void>((resolve, reject) => {
+        const pendingSocket = options.connectSocket?.() ?? new Promise<net.Socket>((resolve, reject) => {
             const sock = net.createConnection({
                 host: connectionHost,
                 port: connectionPort
-            }, () => {
-                if (!attached) {
-                    sock.destroy();
-                    resolve(undefined);
-                    return;
-                }
-                sock.setNoDelay(true);
-                sock.unref();
-                socket = sock;
-                bindSocket(sock);
-                resolve(undefined);
-            });
+            }, () => resolve(sock));
 
-            sock.once("error", (error) => {
-                try {
-                    sock.destroy();
-                } catch {}
-                reject(error);
-            });
+            sock.once("error", reject);
+        });
+        const nextConnectPromise = pendingSocket.then((sock) => {
+            if (!attached) {
+                sock.destroy();
+                return;
+            }
+            sock.setNoDelay(true);
+            sock.unref();
+            socket = sock;
+            bindSocket(sock);
+            sock.resume();
         }).finally(() => {
             connectPromise = null;
         });

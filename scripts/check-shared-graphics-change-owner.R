@@ -76,12 +76,7 @@ check_low_level_graphics_retirement <- function(runtime) {
     stopifnot(!runtime$runtime_graphics_device_is_current(current, 1L))
 }
 
-inspection_library <- Sys.getenv("DIALOGFORGE_TEST_INSPECTION_LIBRARY")
-if (!nzchar(inspection_library)) {
-    inspection_library <- file.path(root, "dist/r-runtime/native",
-        paste(R.version$platform, getRversion(), sep = "-"))
-}
-inspection <- loadNamespace("dialogforgeruntime", lib.loc = inspection_library)
+inspection <- source(file.path(root, "scripts/native-r-test-library.R"), local = TRUE)$value(root)
 
 check_graphics_observation_cleanup <- function() {
     grDevices::pdf(NULL)

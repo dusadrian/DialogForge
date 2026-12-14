@@ -68,44 +68,56 @@ if (!isTRUE(startup_ok)) {
     return(invisible(NULL))
 }
 
-if (!exists("serverSocket", mode = "function")) {
-    emit_stream_event("Error: serverSocket unavailable", "stderr")
-    emit_session_event("failed")
-    write_meta(list(ok = FALSE, error = "serverSocket-unavailable"))
-    return(invisible(NULL))
-}
-
-
-runtime_bind_server <- function(requested_port) {
-    socket <- safe(serverSocket(port = as.integer(requested_port)))
-
-    if (is.null(socket)) return(NULL)
-
-    list(socket = socket, port = as.integer(requested_port))
-}
-
-
-bound_server <- runtime_bind_server(port)
-
-if (is.null(bound_server)) {
-    candidate_ports <- sample.int(40000L, 20L) + 20000L
-
-    for (candidate_port in candidate_ports) {
-        bound_server <- runtime_bind_server(candidate_port)
-
-        if (!is.null(bound_server)) break
+# On Windows, Electron owns the loopback listener. R only connects out.
+control_connect_back <- identical(Sys.getenv("DM_RUNTIME_CONTROL_CONNECT_BACK"), "1")
+server <- NULL
+if (!control_connect_back) {
+    if (identical(.Platform$OS.type, "windows")) {
+        emit_stream_event("Error: local R control endpoint unavailable", "stderr")
+        emit_session_event("failed")
+        write_meta(list(ok = FALSE, error = "runtime-control-endpoint-unavailable"))
+        return(invisible(NULL))
     }
-}
 
-if (is.null(bound_server)) {
-    emit_stream_event("Error: server bind failed", "stderr")
-    emit_session_event("failed")
-    write_meta(list(ok = FALSE, error = "server-bind-failed", port = port))
-    return(invisible(NULL))
-}
+    if (!exists("serverSocket", mode = "function")) {
+        emit_stream_event("Error: serverSocket unavailable", "stderr")
+        emit_session_event("failed")
+        write_meta(list(ok = FALSE, error = "serverSocket-unavailable"))
+        return(invisible(NULL))
+    }
 
-server <- bound_server$socket
-port <- bound_server$port
+
+    runtime_bind_server <- function(requested_port) {
+        socket <- safe(serverSocket(port = as.integer(requested_port)))
+
+        if (is.null(socket)) return(NULL)
+
+        list(socket = socket, port = as.integer(requested_port))
+    }
+
+
+    bound_server <- runtime_bind_server(port)
+
+    if (is.null(bound_server)) {
+        candidate_ports <- sample.int(40000L, 20L) + 20000L
+
+        for (candidate_port in candidate_ports) {
+            bound_server <- runtime_bind_server(candidate_port)
+
+            if (!is.null(bound_server)) break
+        }
+    }
+
+    if (is.null(bound_server)) {
+        emit_stream_event("Error: server bind failed", "stderr")
+        emit_session_event("failed")
+        write_meta(list(ok = FALSE, error = "server-bind-failed", port = port))
+        return(invisible(NULL))
+    }
+
+    server <- bound_server$socket
+    port <- bound_server$port
+}
 client <- NULL
 runtime_control_read_active <- FALSE
 if (!exists("runtime_bounded_input_config", inherits = FALSE)) {
@@ -244,6 +256,22 @@ runtime_live_event_transport_write <- runtime_write_payload
 runtime_accept_client <- function(dedicated) {
     if (!is.null(client)) return(TRUE)
 
+    if (control_connect_back) {
+        connection <- safe(socketConnection(
+            host = "127.0.0.1", port = port, blocking = TRUE,
+            open = "a+b", timeout = 1, options = "no-delay"
+        ))
+        if (is.null(connection)) return(FALSE)
+        if (!isTRUE(safe(runtime_native_frame_writer(connection, token)))) {
+            safe(close(connection))
+            return(FALSE)
+        }
+        client <<- connection
+        runtime_transport_write_failed <<- FALSE
+        if (!dedicated) register_input_handler("client", client)
+        return(TRUE)
+    }
+
     if (!dedicated) {
         ready <- safe(socketSelect(list(server), timeout = 0))
 
@@ -365,7 +393,10 @@ process_once <- function() {
     dedicated <- identical(session_kind, "dedicated")
 
     for (iteration in seq_len(16L)) {
-        if (!runtime_accept_client(dedicated)) break
+        if (!runtime_accept_client(dedicated)) {
+            if (dedicated && control_connect_back) Sys.sleep(0.1)
+            break
+        }
 
         # Do not spend the connection's frame-read timeout while it is idle.
         ready <- safe(socketSelect(
@@ -461,8 +492,15 @@ trace(paste0(
 ))
 trace(paste0("sessionKind=", session_kind))
 
+if (control_connect_back && !runtime_accept_client(identical(session_kind, "dedicated"))) {
+    emit_stream_event("Error: could not connect to the local R control endpoint", "stderr")
+    emit_session_event("failed")
+    write_meta(list(ok = FALSE, error = "runtime-control-local-connect-failed"))
+    return(invisible(NULL))
+}
+
 if (!identical(session_kind, "dedicated")) {
-    register_input_handler("server", server)
+    if (!is.null(server)) register_input_handler("server", server)
 
     if (
         !exists("addInputHandler", mode = "function") &&
@@ -528,7 +566,7 @@ assign(".app_runtime_control_status", function() {
         hasServer = !is.null(server),
         hasClient = !is.null(client),
         idleScheduler = idle_scheduler_mode %||% "none",
-        serverReady = safe(socketSelect(list(server), timeout = 0)),
+        serverReady = if (!is.null(server)) safe(socketSelect(list(server), timeout = 0)),
         clientReady = if (!is.null(client)) {
             safe(socketSelect(list(client), timeout = 0))
         } else {

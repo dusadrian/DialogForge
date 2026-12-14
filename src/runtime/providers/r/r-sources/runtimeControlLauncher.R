@@ -17,6 +17,23 @@ local({
     port = suppressWarnings(as.integer(Sys.getenv("DM_RUNTIME_CONTROL_PORT", unset = "0")))
   ))
 
+    native_library <- Sys.getenv("DM_RUNTIME_NATIVE_LIBRARY")
+    if (!nzchar(native_library)) {
+        stop("Missing native console library selection.")
+    }
+    identity <- paste(R.version$platform, getRversion(), sep = "-")
+    if (!identical(identity, Sys.getenv("DM_RUNTIME_NATIVE_ID")) ||
+        !identical(normalizePath(R.home()), normalizePath(Sys.getenv("DM_R_HOME")))) {
+        stop("The selected R installation changed during console startup.")
+    }
+    sys.source(file.path(runtime_r_dir, "runtimeNativeAdapter.R"), environment())
+    runtime_env$runtime_native_api <- runtime_load_native_adapter(
+        native_library, Sys.getenv("DM_RUNTIME_API_SOURCES")
+    )
+    runtime_env$runtime_inspection_library <- native_library
+    runtime_env$runtime_transport_library <- native_library
+    runtime_env$runtime_output_library <- native_library
+
   source_runtime_file <- function(path) {
     source(path, local = runtime_env, echo = FALSE, verbose = FALSE, print.eval = FALSE)
   }
@@ -34,32 +51,21 @@ local({
     )
     runtime_env$runtime_bounded_input_config <- NULL
     if (identical(Sys.getenv("DM_BOUNDED_INPUT_ENABLED"), "1")) {
-        transport_library <- Sys.getenv("DIALOGFORGE_TRANSPORT_LIBRARY")
-        if (!nzchar(transport_library) || !dir.exists(transport_library)) {
-            stop("Bounded input prototype requires its isolated native library.")
-        }
         runtime_env$runtime_bounded_input_config <- list(
             reader = runtime_env$runtime_native_frame_reader
         )
     }
     if (identical(Sys.getenv("DM_ORDERED_OUTPUT_ENABLED"), "1")) {
-        output_library <- Sys.getenv("DIALOGFORGE_OUTPUT_LIBRARY")
-        if (!nzchar(output_library)) {
-            output_library <- file.path(
-                Sys.getenv("DM_RUNTIME_OUTPUT_ROOT"),
-                paste(R.version$platform, getRversion(), sep = "-")
-            )
-        }
         output_directory <- Sys.getenv("DM_ORDERED_OUTPUT_DIR")
         output_session <- Sys.getenv("DM_ORDERED_OUTPUT_SESSION")
-        if (!nzchar(output_library) || !dir.exists(output_directory) || !nzchar(output_session)) {
+        if (!dir.exists(output_directory) || !nzchar(output_session)) {
             stop("Ordered output requires its runtime library and private session directory.")
         }
         if (!isTRUE(l10n_info()$`UTF-8`)) {
             stop("Ordered output prototype requires a confirmed UTF-8 native locale.")
         }
         runtime_env$runtime_ordered_output_config <- runtime_env$runtime_create_ordered_output_config(
-            output_library, output_directory, output_session
+            native_library, output_directory, output_session
         )
     }
   profile_runtime_control_path <- as.character(Sys.getenv("DM_PROFILE_RUNTIME_CONTROL_PATH", unset = ""))

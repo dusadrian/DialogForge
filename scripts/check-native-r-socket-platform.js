@@ -21,14 +21,11 @@ fs.mkdirSync(path.dirname(path.join(stage, sources)), { recursive: true });
 // Plain artifact copies also work on read-only Docker bind sources whose Node
 // directory-copy operation rejects, while individual file copying succeeds.
 execFileSync("cp", ["-R", path.join(root, sources), path.join(stage, sources)]);
-const platform = prior.identity.split("\n")[1].trim();
-const version = prior.identity.match(/R version (\d+\.\d+\.\d+)/)[1];
-if (!/^[a-zA-Z0-9_.-]+$/.test(platform)) {
-    throw Error("Unexpected native platform identity.");
-}
-const inspectionRoot = path.join(stage, "r-runtime/native");
-fs.mkdirSync(inspectionRoot, { recursive: true });
-execFileSync("cp", ["-R", path.join(directory, "library"), path.join(inspectionRoot, platform + "-" + version)]);
+const wrappers = "src/runtime/providers/r/native/dialogforgeruntime/R";
+fs.mkdirSync(path.dirname(path.join(stage, wrappers)), { recursive: true });
+fs.cpSync(path.join(root, wrappers), path.join(stage, wrappers), { recursive: true });
+require("./r-console-adapters").stageAdapters(root, stage);
+require("./windows-r-host-artifact").stageWindowsRHost(root, stage);
 const cache = path.join(stage, "dist", sources, "runtime-control-cache.rds");
 fs.mkdirSync(path.dirname(cache), { recursive: true });
 fs.copyFileSync(path.join(directory, "runtime-control-cache.rds"), cache);

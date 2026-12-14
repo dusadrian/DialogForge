@@ -72,13 +72,11 @@ const connectReader = async function(meta) {
 
 const main = async function() {
     const groupedInput = process.env.DIALOGFORGE_TEST_GROUPED_INPUT === "1";
-    const plan = createRRuntimeLaunchPlan({
+    const plan = await createRRuntimeLaunchPlan({
         rootDir: root, sessionKind: "dedicated",
         env: { ...process.env, R_PROFILE_USER: "/dev/null", R_ENVIRON_USER: "/dev/null",
             DIALOGFORGE_BOUNDED_INPUT_PROTOTYPE: groupedInput ? "0" : "1", DIALOGFORGE_ORDERED_OUTPUT_PROTOTYPE: "0",
-            DM_RUNTIME_CONTROL_COMPILATION_CACHE: path.join(root, "dist/src/runtime/providers/r/r-sources/runtime-control-cache.rds"),
-            DIALOGFORGE_TRANSPORT_LIBRARY: process.env.DIALOGFORGE_TRANSPORT_LIBRARY
-                || path.join(root, "dist/r-runtime/native/aarch64-apple-darwin23-4.6.1") }
+            DM_RUNTIME_CONTROL_COMPILATION_CACHE: path.join(root, "dist/src/runtime/providers/r/r-sources/runtime-control-cache.rds") }
     });
     plan.env.DM_RUNTIME_CONTROL_MAX_PAYLOAD = "4096";
     const responseClose = process.env.DIALOGFORGE_TEST_R_RESPONSE_CLOSE === "1";

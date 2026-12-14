@@ -6,10 +6,8 @@ local({
     sources <- file.path(root, "src/runtime/providers/r/r-sources")
     runtime <- new.env(parent = globalenv())
     runtime$opts <- list()
-    runtime$runtime_inspection_library <- Sys.getenv(
-        "DIALOGFORGE_OUTPUT_LIBRARY", unset = file.path(
-            root, "dist/r-runtime/native", paste(R.version$platform, getRversion(), sep = "-")
-        )
+    runtime$runtime_native_api <- source(file.path(root, "scripts/native-r-test-library.R"), local = TRUE)$value(
+        root, Sys.getenv("DIALOGFORGE_OUTPUT_LIBRARY")
     )
     runtime$app_env <- runtime
     runtime$trace <- function(message) invisible(NULL)

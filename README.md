@@ -86,41 +86,20 @@ Web builds use the precompiled `dialogforgeruntime` WebR package supplied under
 before staging it. Deployment does not need R, Docker, or the WebR compiler.
 Native R and WebR still build from the same canonical helper source files.
 
-Desktop builds also stage supplied, version-pinned native packages from
-`vendor/r-runtime/native`. The release manifest pins the package version,
-exact R platform/version, qualified acceptance report and every installed file's
-SHA256. Missing or corrupt artifacts fail the build; product packaging rejects
-an OS/architecture with no qualified helper. Normal builds never compile a
-helper or install its latest version from a package repository. Generated local
-caches cannot override these pins. Only the R versions explicitly supplied in
-the manifest are supported; another installed R version is not assumed compatible.
-The actual packaged files are checked before signing. Mac signing legitimately
-changes library bytes: a post-signing gate verifies the library's signature and
-compares its code/data with the qualified original after removing signatures
-from temporary copies. Other file changes remain errors. Final signed file
-checksums are recorded beside the build output without modifying the sealed app.
+Desktop builds stage the [supplied console adapters](vendor/r-runtime/README.md)
+and Windows host. Each adapter targets an OS and CPU. The launcher identifies
+the selected R, probes the adapter in a disposable vanilla process and checks
+the live installation again before starting the session. It needs no R headers,
+compiler, per-release helper installation or download. The canonical helpers
+require R 4.5 or newer and compatible native interfaces. An incompatible R
+installation fails the probe before the application accepts commands.
 
-Maintainers build and qualify each native target on that actual OS/architecture:
-
-```sh
-npm run build:r-helper:native -- 4.6.1 /absolute/private/evidence /absolute/helper-bundle
-```
-
-That explicit operation requires R, its compiler and `declared` available to the
-canonical native acceptance runner. It does not launch a product UI. The manual
-`Build and qualify pinned native R helpers` workflow performs this operation
-for ARM/Intel Mac, Windows x64 and Ubuntu x64/ARM64, with exact selected R
-versions and pinned `declared` source. Only successful qualification produces a
-binary artifact; it does not publish a release. After reviewing an artifact,
-import its extracted native directory:
-
-```sh
-npm run import:r-helper:native -- /absolute/extracted/native
-```
-
-Import validates and merges target pins without overwriting an existing one.
-Include the manifest, receipts and binary files together. Native ABI acceptance
-does not replace installed-app, signing or Linux-distribution release checks.
+The build checks the supplied sources and binary hashes. Packaging checks the
+delivered modules and wrappers before and after signing, and saves final hashes
+beside the installers. Run `npm run test:console` to exercise the native and
+WebR consoles. Repeat qualification on unchanged application bytes whenever
+R changes. The previous native package archive and its maintainer commands
+are retained for historical qualification only.
 
 Maintainers changing the helper sources, compiler scripts, or WebR SDK must
 regenerate the prebuilt package on a development/build machine:

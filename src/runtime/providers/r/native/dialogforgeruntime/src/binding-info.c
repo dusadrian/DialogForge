@@ -107,7 +107,7 @@ SEXP df_closure_is_compiled(SEXP value)
     if (TYPEOF(value) != CLOSXP) {
         return Rf_ScalarLogical(FALSE);
     }
-#if R_VERSION >= R_Version(4, 6, 0)
+#if R_VERSION >= R_Version(4, 5, 0)
     return Rf_ScalarLogical(TYPEOF(R_ClosureBody(value)) == BCODESXP);
 #else
     return Rf_ScalarLogical(TYPEOF(BODY(value)) == BCODESXP);
@@ -119,7 +119,7 @@ SEXP df_rebind_compiled_closure(SEXP value, SEXP environment, SEXP original)
     if (TYPEOF(value) != CLOSXP || TYPEOF(environment) != ENVSXP || TYPEOF(original) != CLOSXP) {
         Rf_error("Compiled closure rebinding requires a closure and an environment.");
     }
-#if R_VERSION >= R_Version(4, 6, 0)
+#if R_VERSION >= R_Version(4, 5, 0)
     if (TYPEOF(R_ClosureBody(value)) != BCODESXP) {
         Rf_error("Cannot reuse an uncompiled control closure.");
     }

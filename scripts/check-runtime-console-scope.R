@@ -1,12 +1,19 @@
 local({
     library <- Sys.getenv("DIALOGFORGE_TRANSPORT_LIBRARY", unset = "")
-    if (is.element("dialogforgeruntime", loadedNamespaces())) {
-        helper <- asNamespace("dialogforgeruntime")
+    helper <- if (is.element("dialogforgeruntime", loadedNamespaces())) {
+        asNamespace("dialogforgeruntime")
+    } else if (is.element("dialogforgeruntime", names(getLoadedDLLs()))) {
+        sources <- Sys.getenv("DM_RUNTIME_R_DIR")
+        sys.source(file.path(sources, "runtimeNativeAdapter.R"), environment())
+        runtime_bind_console_routines(
+            getLoadedDLLs()[["dialogforgeruntime"]], Sys.getenv("DM_RUNTIME_API_SOURCES")
+        )
+    } else {
+        source("scripts/native-r-test-library.R", local = TRUE)$value(library = library)
     }
-    else {
-        helper <- loadNamespace("dialogforgeruntime", lib.loc = library)
+    if (isNamespace(helper)) {
+        stopifnot(identical(as.character(getNamespaceVersion(helper)), "0.1.3"))
     }
-    stopifnot(identical(as.character(getNamespaceVersion(helper)), "0.1.3"))
     scoped <- helper$with_runtime_console_input
     prompts <- character(0)
     reply <- function(prompt) {

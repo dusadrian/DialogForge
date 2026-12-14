@@ -3,9 +3,7 @@
 local({
     runtime <- new.env(parent = globalenv())
     runtime$opts <- list()
-    runtime$runtime_inspection_library <- Sys.getenv("DIALOGFORGE_TEST_INSPECTION_LIBRARY", unset = file.path(
-        "dist/r-runtime/native", paste(R.version$platform, getRversion(), sep = "-")
-    ))
+    runtime$runtime_native_api <- source("scripts/native-r-test-library.R", local = TRUE)$value()
     sources <- "src/runtime/providers/r/r-sources"
     for (file in c(
         "runtimePrelude.R", "runtimeBindingInspection.R", "runtimeWorkspaceCore.R",

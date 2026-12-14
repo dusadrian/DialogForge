@@ -11,7 +11,7 @@
     "author": "Adrian Dusa",
     "license": "SEE LICENSE IN LICENSE",
     "scripts": {
-        "build": "node scripts/native-r-helper-artifacts.js --prepare && tsc -p tsconfig.json && node scripts/verify-dataset-metadata-cache.js && node scripts/copy-static.js && node scripts/generate-core-sdk.js && node dist/scripts/package-product-if-requested.js",
+        "build": "tsc -p tsconfig.json && node scripts/verify-dataset-metadata-cache.js && node scripts/copy-static.js && node scripts/generate-core-sdk.js && node dist/scripts/package-product-if-requested.js",
         "build:web": "node scripts/build-web.js",
         "bundle:r-helper:native": "node scripts/native-r-helper-artifacts.js --bundle",
         "build:r-helper:native": "node scripts/build-native-r-helper-release.js",
@@ -23,7 +23,8 @@
         "test:packaging:minimatch": "node scripts/check-packaging-minimatch.js",
         "test:packaging:dependencies": "npm run test:packaging:minimatch && node scripts/check-packaging-dependencies.js",
         "test:dialog-anchoring:rendered": "node scripts/rendered-element-anchoring-acceptance.js",
-        "test:console:unit": "node scripts/check-main-startup-runtime-readiness.js && node scripts/check-console-command-submission.js && node scripts/check-r-runtime-command-interrupt.js && Rscript --vanilla scripts/check-console-expression-printing.R && Rscript --vanilla scripts/check-console-message-output.R && Rscript --vanilla scripts/check-workspace-package-attachment.R && Rscript --vanilla scripts/check-runtime-control-interrupt-envelope.R",
+        "test:console:installed": "node scripts/check-installed-r-console.js",
+        "test:console:unit": "node scripts/check-r-console-adapters.js && node scripts/check-windows-runtime-host-selection.js && node scripts/check-main-startup-runtime-readiness.js && node scripts/check-console-command-submission.js && node scripts/check-r-runtime-command-interrupt.js && Rscript --vanilla scripts/check-console-expression-printing.R && Rscript --vanilla scripts/check-console-message-output.R && Rscript --vanilla scripts/check-workspace-package-attachment.R && Rscript --vanilla scripts/check-runtime-control-interrupt-envelope.R",
         "test:console": "npm run build && npm run test:console:unit && node scripts/verify-console-command-parity.js --build-web && node scripts/verify-console-command-parity.js --host web --cases interrupt --worker-entry-delay-ms 200 --report artifacts/console-command-parity/early-stop.json --timeout-ms 30000 && node scripts/check-console-regression-detection.js",
         "check:build-ownership": "node scripts/check-build-ownership.js",
         "start": "npm run build && node dist/scripts/start-app.js",
@@ -73,6 +74,7 @@
         },
         "files": [
             "dist/**/*",
+            "!dist/r-runtime/native/**/*",
             "!dist/r-runtime/native-retired-*/**/*",
             "!dist/r-runtime/native-stage-*/**/*",
             "!dist/r-runtime/source-*/**/*",
@@ -81,7 +83,9 @@
         ],
         "asar": true,
         "asarUnpack": [
-            "dist/r-runtime/native/**/*",
+            "dist/r-runtime/hosts/**/*",
+            "dist/r-runtime/adapters/**/*",
+            "dist/src/runtime/providers/r/native/dialogforgeruntime/R/**/*",
             "dist/src/runtime/providers/r/r-sources/**/*",
             "product/runtime/runtimeControlProfile.R",
             "dist/node_modules/@number0/**/*.node"
@@ -92,8 +96,8 @@
         "mac": {
             "category": "public.app-category.developer-tools",
             "signIgnore": [
-                "/r-runtime/native/[^/]+-linux-gnu-[0-9]+\\.[0-9]+\\.[0-9]+/",
-                "/r-runtime/native/[^/]+-mingw32-[0-9]+\\.[0-9]+\\.[0-9]+/"
+                "/r-runtime/hosts/win32-x64/",
+                "/r-runtime/adapters/(linux|win32)-[^/]+/"
             ],
             "extendInfo": {
                 "NSHumanReadableCopyright": "\u00a9 2025-2026 Adrian Dusa \u2014 Academic Non-Commercial License (see LICENSE file for details)."

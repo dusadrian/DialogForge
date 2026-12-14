@@ -316,7 +316,7 @@ const checkCases = async function(host, execute) {
 
 const checkRawConsoleInput = async function(host, execute) {
     const scenarios = [
-        { name: "raw-helper", read: 'loadNamespace("dialogforgeruntime")$read_runtime_console_line("raw C input: ")',
+        { name: "raw-helper", read: '.Call(getDLLRegisteredRoutines("dialogforgeruntime")$.Call$df_read_runtime_console_line, "raw C input: ", 262144L, FALSE)',
             answer: "Ω😀é", expected: "before-raw\nraw=Ω😀é\n" },
         { name: "scan", read: 'base::scan(file="", what=character(), nmax=1L, quiet=TRUE)',
             answer: "Ω😀é", expected: "before-raw\nraw=Ω😀é\n" },
@@ -324,7 +324,7 @@ const checkRawConsoleInput = async function(host, execute) {
             answer: "Ω😀é", expected: "before-raw\nraw=Ω😀é\n" },
         { name: "blank-read-lines", read: 'base::readLines(stdin(), n=1L)',
             answer: "", expected: "before-raw\nraw=\n" },
-        { name: "oversized-raw-reply", read: 'loadNamespace("dialogforgeruntime")$read_runtime_console_line("bounded raw input: ", 512L)',
+        { name: "oversized-raw-reply", read: '.Call(getDLLRegisteredRoutines("dialogforgeruntime")$.Call$df_read_runtime_console_line, "bounded raw input: ", 512L, FALSE)',
             answer: "x".repeat(513), error: "this R reader's byte limit" },
         { name: "raw-after-error", read: 'base::readLines(stdin(), n=1L)',
             answer: "recovered", expected: "before-raw\nraw=recovered\n" },
@@ -642,12 +642,8 @@ const runNative = async function() {
             ? path.join(nativeRoot, "dist/src/runtime/providers/r/r-sources/runtime-control-cache.rds") : "",
         DIALOGFORGE_ORDERED_OUTPUT_PROTOTYPE: groupedInput ? "0" : "1",
         DIALOGFORGE_BOUNDED_INPUT_PROTOTYPE: groupedInput ? "0" : "1",
-        DIALOGFORGE_OUTPUT_LIBRARY: groupedInput ? ""
-            : process.env.DIALOGFORGE_TEST_NATIVE_OUTPUT_LIBRARY
-                || path.join(root, "dist/r-runtime/native/aarch64-apple-darwin23-4.6.1"),
-        DIALOGFORGE_TRANSPORT_LIBRARY: groupedInput ? ""
-            : process.env.DIALOGFORGE_TEST_NATIVE_TRANSPORT_LIBRARY
-                || path.join(root, "dist/r-runtime/native/aarch64-apple-darwin23-4.6.1")
+        DIALOGFORGE_OUTPUT_LIBRARY: process.env.DIALOGFORGE_TEST_NATIVE_OUTPUT_LIBRARY || "",
+        DIALOGFORGE_TRANSPORT_LIBRARY: process.env.DIALOGFORGE_TEST_NATIVE_TRANSPORT_LIBRARY || ""
     };
     const previous = Object.fromEntries(Object.keys(overrides).map(name => [name, process.env[name]]));
     Object.assign(process.env, overrides);
@@ -782,7 +778,7 @@ const runNative = async function() {
                         const result = await manager.executeRuntimeMethod({ method: "runtime.interrupt", params: {} });
                         assert.equal(result.status, "ready", result.message);
                     }, execute
-                }, 'local({ loadNamespace("dialogforgeruntime")$read_runtime_console_line("interrupt raw input: "); cat("input-unreachable\\n") })');
+                }, 'local({ .Call(getDLLRegisteredRoutines("dialogforgeruntime")$.Call$df_read_runtime_console_line, "interrupt raw input: ", 262144L, FALSE); cat("input-unreachable\\n") })');
                 const scope = await manager.executeInvisibleQuery({
                     query: fs.readFileSync(path.join(root, "scripts/check-runtime-console-scope.R"), "utf8"),
                     source: "paired-console-scope-regression"
@@ -1356,6 +1352,7 @@ const runWebR = async function() {
                     window.orderedDeliveryProbe.receive(events);
                     window.orderedRecords.push(...events.map(event => ({ event, time: Date.now() })));
                 };
+                let session;
                 const client = await installWebRSharedRuntimeControl({
                     maxRetainedEventBytes: ${retentionBytes || "undefined"},
                     runtime,
@@ -1374,6 +1371,7 @@ const runWebR = async function() {
                     orderedOutput: ${groupedInput} ? undefined : { library: "/tmp/ordered-helper", directory: "/tmp/ordered-journals", sessionId: "paired-worker" },
                     runtimeEventReceived(event, request, orderedOutput) {
                         if (current) {
+                            session?.recordRuntimeControlEvent(event);
                             record(createLiveTranscriptEventsFromRuntimeControl(event,
                                 { text: String(request.params?.code || ""), source: "paired-ordered-test" },
                                 String(request.params?.parentId || ""), orderedOutput));
@@ -1443,7 +1441,7 @@ const runWebR = async function() {
                     || process.env.DIALOGFORGE_TEST_COMPLETION_WORKSPACE_FRESHNESS === "1"}) {
                     window.orderedCommandEventRetirementProbe.decorate(client);
                 }
-                const session = createBrowserWebRSession({
+                session = createBrowserWebRSession({
                     runtime, runtimeControlClient: client, isCurrentSession: () => current,
                     visibleCommands: { readConsoleOutputWidth: () => 120, recordTranscriptEvents: record },
                     workspaceChanged: async () => {}
@@ -1941,7 +1939,7 @@ const runWebR = async function() {
                 waitForPrompt: () => page.waitForFunction(() => window.orderedPromptCount > 0),
                 interrupt: () => page.evaluate(() => window.interruptOrderedAcceptance()),
                 execute: (code, answer) => page.evaluate(input => window.executeOrderedAcceptance(input.code, input.answer), { code, answer })
-            }, 'local({ loadNamespace("dialogforgeruntime")$read_runtime_console_line("interrupt raw input: "); cat("input-unreachable\\n") })');
+            }, 'local({ .Call(getDLLRegisteredRoutines("dialogforgeruntime")$.Call$df_read_runtime_console_line, "interrupt raw input: ", 262144L, FALSE); cat("input-unreachable\\n") })');
             const scope = await page.evaluate(text => window.orderedRuntime.evalRString(text),
                 fs.readFileSync(path.join(root, "scripts/check-runtime-console-scope.R"), "utf8"));
             assert.equal(scope, "console-scope-passed");

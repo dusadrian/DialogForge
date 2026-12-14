@@ -9,6 +9,6 @@ module.exports = function productRuntimeArtifactRoot(context) {
         fs.existsSync(path.join(resources, "app.asar")) ? "app.asar.unpacked" : "app");
     // Product builds package staged dist as the app root; direct base builds
     // retain its dist prefix. Both host callbacks use this same resolver.
-    return fs.existsSync(path.join(applicationRoot, "r-runtime/native/manifest.json"))
+    return fs.existsSync(path.join(applicationRoot, "r-runtime/adapters"))
         ? applicationRoot : path.join(applicationRoot, "dist");
 };

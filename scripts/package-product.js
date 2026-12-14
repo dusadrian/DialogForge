@@ -4,7 +4,6 @@ const path = require("path");
 const { spawnSync } = require("child_process");
 const fs = require("fs");
 const { applyProductDialogAvailability } = require("./product-dialog-availability");
-const { assertNativeRHelperArtifacts } = require("./native-r-helper-artifacts");
 const {
     assertRuntimeProviderIsRegistered
 } = require("../src/runtime/providers/runtimeProviderRegistry");
@@ -179,6 +178,24 @@ const createBuildConfigPath = function (productBuildConfig, stagedProductPath, s
         ...productExtraResources
     ];
 
+    if (platform === "windows" && sign) {
+        // Sign the unpacked application before NSIS and portable embed it.
+        mergedBuild.forceCodeSigning = true;
+        // electron-builder matches filename suffixes. Limit this to our DLL.
+        mergedBuild.win.signExts = [
+            ...(mergedBuild.win.signExts || []),
+            "dialogforgeruntime.dll"
+        ];
+        mergedBuild.win.azureSignOptions = {
+            publisherName: "RODA",
+            endpoint: "https://plc.codesigning.azure.net/",
+            codeSigningAccountName: "dusadrian",
+            certificateProfileName: "electron-profile",
+            fileDigest: "SHA256",
+            timestampRfc3161: "http://timestamp.acs.microsoft.com",
+            timestampDigest: "SHA256"
+        };
+    }
     if (platform === "macos") {
         const target = [
             {
@@ -644,10 +661,11 @@ const main = function () {
     if (!productVersion) {
         throw new Error(`Missing version in ${location.manifestPath}.`);
     }
+    require("./r-console-adapters").checkAdapters(sourceRoot, distDir, selection.platform, selection.arch);
+    require("./windows-r-host-artifact").checkWindowsRHost(sourceRoot, distDir);
     if (selection.stageOnly) {
         return;
     }
-    assertNativeRHelperArtifacts(sourceRoot, distDir, selection.platform, selection.arch);
     assertPackagedRuntimeDependencies();
     cleanPlatformOutput(outputDir, selection.platform);
     try {

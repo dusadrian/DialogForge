@@ -1,0 +1,11 @@
+{
+    "format": 1,
+    "sourceSha256": "68ed8c390258a5481ed63f04142775726c1185ff7c7015d5eaa2e2534bfec205",
+    "binaries": {
+        "darwin-arm64": "b6ea3b4e4cd88fae15c06e912f25f5a9acda34c4f78b21a0d7f93e99429753c0",
+        "darwin-x64": "e090ec3fc05083f8fceac1786161de8820a4b5eda0fe1f36ed66aff678610237",
+        "linux-arm64": "23f0cf218fb606e3197e7ceace33e25f166daf64153bed411188e3f99a3eafcb",
+        "linux-x64": "98af28afd2e31d77c6f9e68d36185e76e4bae69bb8d2f1b2412fb427e346242f",
+        "win32-x64": "3b0fc11ea1ce5646a113e32705cfff2ee5482fe97c0223e65b4f660a63a6465e"
+    }
+}

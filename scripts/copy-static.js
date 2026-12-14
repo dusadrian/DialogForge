@@ -8,7 +8,6 @@ const {
 } = require("./packagedRuntimeDependencies");
 const { ensureNativeIrohBinding } = require("./nativeIrohBinding");
 const { assertWebRHelperArtifacts } = require("./web-r-helper-artifacts");
-const { prepareNativeRHelperArtifacts, assertNativeRHelperArtifacts } = require("./native-r-helper-artifacts");
 const parentDir = path.resolve(__dirname, "..");
 const runningFromDist = path.basename(parentDir) === "dist";
 const sourceRoot = path.resolve(
@@ -170,7 +169,8 @@ const copyPackageJson = function () {
             ...sourcePackage.build,
             files: [
                 "scripts/**/*",
-                "r-runtime/native/**/*",
+                "r-runtime/hosts/**/*",
+                "r-runtime/adapters/**/*",
                 ...(includeWebRuntime ? ["r-runtime/webr/**/*"] : []),
                 "src/**/*",
                 ...(includeWebRuntime ? ["browser-esm/**/*"] : [
@@ -189,8 +189,10 @@ const copyPackageJson = function () {
                 "package.json"
             ],
             asarUnpack: [
-                "r-runtime/native/**/*",
+                "r-runtime/hosts/**/*",
+                "r-runtime/adapters/**/*",
                 "src/runtime/providers/r/r-sources/**/*",
+                "src/runtime/providers/r/native/dialogforgeruntime/R/**/*",
                 "product/runtime/runtimeControlProfile.R",
                 "node_modules/@number0/**/*.node"
             ]
@@ -226,8 +228,7 @@ if (includeWebRuntime) {
     assertWebRHelperArtifacts(sourceRoot, path.join(sourceRoot, "dist"));
 } else {
     // Validate and stage before clearing any existing generated app assets.
-    prepareNativeRHelperArtifacts(sourceRoot, rootDir);
-    assertNativeRHelperArtifacts(sourceRoot, rootDir, process.platform, process.arch);
+    require("./windows-r-host-artifact").stageWindowsRHost(sourceRoot, rootDir);
 }
 assertCanonicalDialogStylesheet();
 cleanGeneratedAssetDirectories();
@@ -262,7 +263,7 @@ for (const helper of [
 if (includeWebRuntime) {
     assertWebRHelperArtifacts(sourceRoot, rootDir);
 } else {
-    assertNativeRHelperArtifacts(sourceRoot, rootDir, process.platform, process.arch);
+    require("./r-console-adapters").stageAdapters(sourceRoot, rootDir);
 }
 // Intel macOS carries a self-built iroh binding inside @number0/iroh, so it has
 // to be in place before that package is staged.

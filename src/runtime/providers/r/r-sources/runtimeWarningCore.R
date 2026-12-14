@@ -66,7 +66,17 @@ is_package_loading_warning <- function(text) {
 
 
 runtime_message_output_namespace <- function() {
-    library <- Sys.getenv("DIALOGFORGE_OUTPUT_LIBRARY", unset = "")
+    api <- get0("runtime_native_api", envir = environment(runtime_message_output_namespace), inherits = FALSE)
+    if (!is.null(api)) {
+        return(api)
+    }
+    library <- get0(
+        "runtime_output_library", envir = environment(),
+        inherits = TRUE, ifnotfound = ""
+    )
+    if (!nzchar(library)) {
+        library <- Sys.getenv("DIALOGFORGE_OUTPUT_LIBRARY", unset = "")
+    }
     if (!nzchar(library)) {
         library <- get0(
             "runtime_inspection_library", envir = environment(),

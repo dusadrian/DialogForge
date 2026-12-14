@@ -28,11 +28,10 @@ tryCatch({
             stopifnot(is.null(initialization$runtime_read_control_compilation_cache(invalid_path)))
         })
     }
+    api <- source("scripts/native-r-test-library.R", local = TRUE)$value()
     for (host in c("native", "worker")) {
         runtime <- new.env(parent = globalenv())
-        runtime$runtime_inspection_library <- Sys.getenv("DIALOGFORGE_TEST_INSPECTION_LIBRARY", unset = file.path(
-            "dist/r-runtime/native", paste(R.version$platform, getRversion(), sep = "-")
-        ))
+        runtime$runtime_native_api <- api
         runtime$opts <- list()
         for (name in c(
             "runtimePrelude.R", "runtimeBindingInspection.R", "runtimeWorkspaceCore.R",

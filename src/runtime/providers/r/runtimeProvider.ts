@@ -313,7 +313,7 @@ export const createRuntimeProvider = function(options: RuntimeProviderOptions = 
                     );
                 }
 
-                const plan = createRRuntimeLaunchPlan({
+                const plan = await createRRuntimeLaunchPlan({
                     rootDir: options.rootDir || process.cwd(),
                     command,
                     profileRuntimeControlPath: resolveProductRuntimeControlPath(

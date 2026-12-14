@@ -2,9 +2,7 @@
 # Uses a disposable R process; never sources the interactive application backend.
 local({
     runtime <- new.env(parent = baseenv())
-    runtime$runtime_inspection_library <- Sys.getenv("DIALOGFORGE_TEST_INSPECTION_LIBRARY", unset = file.path(
-        "dist/r-runtime/native", paste(R.version$platform, getRversion(), sep = "-")
-    ))
+    runtime$runtime_native_api <- source("scripts/native-r-test-library.R", local = TRUE)$value()
     sys.source(
         "src/runtime/providers/r/r-sources/runtimeBindingInspection.R",
         envir = runtime

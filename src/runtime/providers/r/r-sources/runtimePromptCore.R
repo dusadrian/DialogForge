@@ -1,16 +1,14 @@
 runtime_console_transport_namespace <- function() {
+    api <- get0("runtime_native_api", envir = environment(runtime_console_transport_namespace), inherits = FALSE)
+    if (!is.null(api)) {
+        return(api)
+    }
     library <- get0(
         "runtime_transport_library", envir = environment(), inherits = TRUE,
         ifnotfound = ""
     )
     if (!nzchar(library)) {
         library <- Sys.getenv("DIALOGFORGE_TRANSPORT_LIBRARY", unset = "")
-    }
-    if (!nzchar(library)) {
-        root <- Sys.getenv("DM_RUNTIME_TRANSPORT_ROOT", unset = "")
-        if (nzchar(root)) {
-            library <- file.path(root, paste(R.version$platform, getRversion(), sep = "-"))
-        }
     }
     if (!nzchar(library) || !dir.exists(library)) {
         stop("DialogForge host-console transport helper is not configured; build it for this runtime.")

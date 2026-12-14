@@ -1,17 +1,10 @@
-runtime_binding_info <- local({
+runtime_native_api <- if (exists("runtime_native_api", inherits = FALSE)) {
+    runtime_native_api
+} else local({
     runtime_inspection_library <- get0(
         "runtime_inspection_library", envir = parent.env(environment()),
         inherits = FALSE, ifnotfound = ""
     )
-    if (!nzchar(runtime_inspection_library)) {
-        root <- Sys.getenv("DM_RUNTIME_INSPECTION_ROOT", unset = "")
-        runtime_inspection_library <- if (nzchar(root)) {
-            file.path(root, paste(R.version$platform, getRversion(), sep = "-"))
-        }
-        else {
-            ""
-        }
-    }
     if (!nzchar(runtime_inspection_library)) {
         stop("DialogForge binding-inspection library is not configured.")
     }
@@ -28,46 +21,48 @@ runtime_binding_info <- local({
     if (!identical(as.character(getNamespaceVersion(namespace)), "0.1.3")) {
         stop("DialogForge binding-inspection helper version mismatch; rebuild the helper.")
     }
-    get("binding_info", envir = namespace, inherits = FALSE)
+    namespace
 })
 
+runtime_binding_info <- runtime_native_api$binding_info
+
 runtime_stored_graph_is_inspectable <- get(
-    "stored_graph_is_inspectable", envir = asNamespace("dialogforgeruntime"),
+    "stored_graph_is_inspectable", envir = runtime_native_api,
     inherits = FALSE
 )
 
 runtime_control_closure_is_compiled <- get(
-    "closure_is_compiled", envir = asNamespace("dialogforgeruntime"),
+    "closure_is_compiled", envir = runtime_native_api,
     inherits = FALSE
 )
 
 runtime_rebind_compiled_control_closure <- get(
-    "rebind_compiled_closure", envir = asNamespace("dialogforgeruntime"),
+    "rebind_compiled_closure", envir = runtime_native_api,
     inherits = FALSE
 )
 
 runtime_stored_list_fields <- get(
-    "stored_list_fields", envir = asNamespace("dialogforgeruntime"),
+    "stored_list_fields", envir = runtime_native_api,
     inherits = FALSE
 )
 
 runtime_observe_graphics_device <- get(
-    "observe_graphics_device", envir = asNamespace("dialogforgeruntime"),
+    "observe_graphics_device", envir = runtime_native_api,
     inherits = FALSE
 )
 
 runtime_graphics_device_is_current <- get(
-    "graphics_device_is_current", envir = asNamespace("dialogforgeruntime"),
+    "graphics_device_is_current", envir = runtime_native_api,
     inherits = FALSE
 )
 
 runtime_graphics_device_is_open <- get(
-    "graphics_device_is_open", envir = asNamespace("dialogforgeruntime"),
+    "graphics_device_is_open", envir = runtime_native_api,
     inherits = FALSE
 )
 
 runtime_match_stored_names <- get(
-    "match_stored_names", envir = asNamespace("dialogforgeruntime"),
+    "match_stored_names", envir = runtime_native_api,
     inherits = FALSE
 )
 

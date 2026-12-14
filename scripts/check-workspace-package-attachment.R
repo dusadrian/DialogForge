@@ -13,11 +13,7 @@ local({
     sources <- file.path(root, "src/runtime/providers/r/r-sources")
     sys.source(file.path(sources, "runtimeInitialization.R"), envir = environment())
     runtime <- runtime_initialize_environment()
-    runtime$runtime_inspection_library <- Sys.getenv(
-        "DIALOGFORGE_TEST_INSPECTION_LIBRARY", unset = file.path(
-            root, "vendor/r-runtime/native", paste(R.version$platform, getRversion(), sep = "-")
-        )
-    )
+    runtime$runtime_native_api <- source(file.path(root, "scripts/native-r-test-library.R"), local = TRUE)$value(root)
 
     for (name in c(runtime_control_source_names(), runtime_control_source_names("dispatch"))) {
         sys.source(file.path(sources, name), envir = runtime)

@@ -18,9 +18,15 @@ runtime_create_ordered_output_config <- function(library, directory, session_id)
         stop("Ordered output library or capture directory is unavailable.")
     }
 
-    namespace <- loadNamespace("dialogforgeruntime", lib.loc = library)
-    if (!identical(as.character(getNamespaceVersion(namespace)), "0.1.3")) {
-        stop("Unsupported DialogForge output prototype version.")
+    namespace <- get0(
+        "runtime_native_api", envir = environment(runtime_create_ordered_output_config),
+        inherits = FALSE
+    )
+    if (is.null(namespace)) {
+        namespace <- loadNamespace("dialogforgeruntime", lib.loc = library)
+        if (!identical(as.character(getNamespaceVersion(namespace)), "0.1.3")) {
+            stop("Unsupported DialogForge output prototype version.")
+        }
     }
 
     backend <- list(

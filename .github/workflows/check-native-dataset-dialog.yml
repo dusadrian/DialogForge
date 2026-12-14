@@ -36,10 +36,10 @@ jobs:
         working-directory: DialogForge
         run: npm ci
 
-      - name: Set up the native R version used by the pinned helper
+      - name: Set up the current R release
         uses: r-lib/actions/setup-r@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05 # v2
         with:
-          r-version: '4.6.1'
+          r-version: 'release'
           use-public-rspm: false
 
       - name: Install the Electron display and R build dependencies

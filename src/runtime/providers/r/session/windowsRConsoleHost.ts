@@ -1,32 +1,24 @@
-import { execFileSync } from "child_process";
 import * as fs from "fs";
 import * as path from "path";
 
-// Only Windows R startup mechanics belong here. The host runs the same R
-// launcher and shared prompt/control sources used by the other native hosts.
+// The executable is independent of the R package and its build directory.
 export const resolveWindowsRConsoleHost = function(
-    rCommand: string,
     env: Record<string, string>,
     helperRoot: string
 ): { command: string; env: Record<string, string> } {
-    const identity = execFileSync(rCommand, ["--vanilla", "--slave", "-e", [
-        'cat(paste(R.version$platform, getRversion(), sep = "-"), "\\n",',
-        'R.home(), "\\n", R.home("bin"), "\\n", sep = "")'
-    ].join(" ")], { env, encoding: "utf8", timeout: 10000, windowsHide: true }).trim().split(/\r?\n/);
-    if (identity.length !== 3 || !/^x86_64-w64-mingw32-\d+\.\d+\.\d+$/.test(identity[0])) {
-        throw new Error("Cannot identify the selected Windows R version and architecture.");
+    if (!/^x86_64-w64-mingw32-\d+\.\d+\.\d+$/.test(env.DM_RUNTIME_NATIVE_ID)) {
+        throw new Error("The Windows console requires an x64 installation of R.");
     }
-    const command = path.join(helperRoot, identity[0], "dialogforgeruntime",
-        "libs", "x64", "dialogforge-r-host.exe");
-    if (!fs.existsSync(command) || !fs.statSync(command).isFile()) {
-        throw new Error("The selected Windows R requires its verified, version-pinned DialogForge console host.");
+    const command = path.resolve(helperRoot, "..", "hosts", "win32-x64", "dialogforge-r-host.exe");
+    if (!fs.existsSync(command) || !fs.lstatSync(command).isFile()) {
+        throw new Error("The Windows console host is missing from this app installation.");
     }
-    const result: Record<string, string> = { ...env, R_HOME: identity[1] };
-    const existingPath = Object.keys(result).find(name => name.toLowerCase() === "path");
-    const currentPath = existingPath ? result[existingPath] : "";
-    for (const name of Object.keys(result).filter(name => name.toLowerCase() === "path")) {
+    const result = { ...env, R_HOME: env.DM_R_HOME } as Record<string, string>;
+    const paths = Object.keys(result).filter(name => name.toLowerCase() === "path");
+    const current = result[paths[0]] || "";
+    for (const name of paths) {
         delete result[name];
     }
-    result.PATH = identity[2] + ";" + (currentPath || "");
+    result.PATH = env.DM_R_BIN + ";" + current;
     return { command, env: result };
 };

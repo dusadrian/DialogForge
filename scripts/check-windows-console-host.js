@@ -10,10 +10,12 @@ const path = require("node:path");
 const host = process.env.DIALOGFORGE_R_BINARY;
 const library = process.env.DIALOGFORGE_TRANSPORT_LIBRARY;
 assert.equal(process.platform, "win32");
-assert.ok(host && library);
+assert.ok(host && (library || process.env.DM_RUNTIME_NATIVE_LIBRARY));
+const loadHelper = 'helper <- source("scripts/native-r-test-library.R", local=TRUE)$value('
+    + 'library=Sys.getenv("DIALOGFORGE_TRANSPORT_LIBRARY")); ';
 const plainR = process.env.DIALOGFORGE_BUILD_R || "R";
 const withoutHost = spawnSync(plainR, ["--vanilla", "--slave", "-e",
-    `helper <- loadNamespace("dialogforgeruntime", lib.loc=${JSON.stringify(library)}); `
+    loadHelper
     + 'helper$with_runtime_console_input(function() NULL, function(prompt) "reply")'
 ], { encoding: "utf8", timeout: 5000 });
 assert.notEqual(withoutHost.status, 0);
@@ -29,7 +31,7 @@ assert.equal(file.status, 0, file.stderr || String(file.error));
 assert.match(file.stdout, /HOST_FILE_OK/);
 
 const child = spawn(host, ["--vanilla", "--slave", "-e",
-    `helper <- loadNamespace("dialogforgeruntime", lib.loc=${JSON.stringify(library)}); `
+    loadHelper
     + 'result <- tryCatch(helper$with_runtime_console_input(function() { '
     + 'cat("HOST_READY\\n"); flush.console(); repeat { } }, '
     + 'function(prompt) "unused"), interrupt=function(error) "interrupted"); '
