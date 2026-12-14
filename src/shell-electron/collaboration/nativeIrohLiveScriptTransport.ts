@@ -255,6 +255,13 @@ export const createNativeIrohLiveScriptTransport = function(
             return options.loadModule();
         }
 
+        // In a development build the generated loader can find the broken
+        // universal binary in the parent checkout before trying our pinned
+        // Intel build. Use the same staged module as the packaged editor.
+        if (process.platform === "darwin" && process.arch === "x64") {
+            return require("@number0/iroh/iroh.darwin-x64.node") as NativeIrohModule;
+        }
+
         return require("@number0/iroh") as NativeIrohModule;
     };
 

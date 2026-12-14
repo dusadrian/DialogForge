@@ -75,6 +75,25 @@ before promoting new desktop artifacts.
 
 After a desktop build, run `npm run test:console:installed` with
 `DIALOGFORGE_R_BINARY` set to the selected R executable (Rterm.exe on Windows).
-The native suite needs the declared package. It builds only a test ALTREP
-fixture in a temporary directory. To test an installation without development
-headers, supply an appropriate fixture using `DIALOGFORGE_ALTREP_PROBE_DLL`.
+The native suite uses the declared package. It compiles two test instruments
+in a temporary directory, one for foreign ALTREP behavior and one for backing
+storage, materialization and reference counts. Neither ships with the product.
+For headerless verification supply matching instruments via
+`DIALOGFORGE_ALTREP_PROBE_DLL` and `DIALOGFORGE_STORAGE_PROBE_DLL`.
+Supplying only the former skips the storage measurements.
+
+The manual **Check console command parity** workflow supports these
+non-publishing checks. Select one mode per run.
+
+| Input | Coverage |
+| --- | --- |
+| None | Native adapters, input, Help and rendered commands across five targets and three R installations, plus WebR parity |
+| `windows_only` | Native Windows tests and comparison with stock Rterm and Ark |
+| `windows_probes` | Additional Windows adapter, input and recovery checks, including R-devel |
+| `intel_only` | Intel macOS native and rendered checks |
+| `windows_products` | Install each unsigned NSIS package once and exercise explicit selection, rollback, removal of the original R, headerless startup and automatic discovery |
+| `unix_products` | Copy each macOS app out of its DMG or extract the Linux AppImage, then run the same bytes on two R series with separate package libraries |
+
+These jobs do not promote installers or qualify production signatures.
+The product jobs pin both product contributions and verify the executable,
+application archive and native adapter hashes before each session.

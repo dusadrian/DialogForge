@@ -1,7 +1,7 @@
 "use strict";
 
-// Run the canonical cases against the delivered module. Only the third-party
-// ALTREP fixture needs a compiler. A supplied fixture also works offline.
+// Run the canonical cases against the delivered module. Only test probes need a
+// compiler. Supplied probes also work offline.
 const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
 const os = require("node:os");

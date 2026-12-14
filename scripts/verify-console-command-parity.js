@@ -361,11 +361,6 @@ const runNative = async function(options, report, temporaryRoot) {
             "--product", "base", "--runtime", "r"
         ];
 
-    if (process.env.GITHUB_ACTIONS && process.platform === "darwin" && process.arch === "x64") {
-        // Use software rendering on the hosted Intel Mac's virtual display.
-        args.push("--disable-gpu");
-    }
-
     report.native = {
         executable: options.electronApp || require("electron"),
         fingerprints: options.electronApp
