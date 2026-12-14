@@ -21,7 +21,8 @@ exports.checkActualPromptRetirement = async function(options) {
     const observations = [];
     for (const reader of [
         'readline("retired prompt: ")',
-        'loadNamespace("dialogforgeruntime")$read_runtime_console_line("retired raw prompt: ")'
+        '.Call(getDLLRegisteredRoutines("dialogforgeruntime")$.Call$df_read_runtime_console_line, '
+            + '"retired raw prompt: ", 262144L, FALSE)'
     ]) {
         await options.preparePrompt();
         const old = options.begin([

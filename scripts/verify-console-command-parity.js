@@ -330,8 +330,17 @@ const verifyInstalledR = async function(page, timeoutMs) {
     }
     commands.push('cat("Verified", as.character(getRversion()), Sys.getpid(), "\\n")');
     await runConsoleCommand(page, "{ " + commands.join("; ") + " }");
-    const text = await page.locator("#consoleTerminal").innerText();
-    assert.ok(text.includes("Verified " + expected + " "), text.slice(-1500));
+    // Input readiness and transcript painting finish independently. Read the
+    // actual PID from the rendered result, never from the submitted command.
+    const pid = await page.waitForFunction(version => {
+        const text = document.querySelector("#consoleTerminal").innerText;
+        const marker = "Verified " + version + " ";
+        const start = text.indexOf(marker);
+        if (start < 0) {
+            return false;
+        }
+        return text.slice(start + marker.length).match(/^\d+\b/)?.[0];
+    }, expected, { timeout: timeoutMs });
     console.log("Verified selected R home and version " + expected);
     await typeConsoleCommand(page, 'cat("Accepted", readline(paste("Type", "answer")), "\\n")');
     await page.keyboard.press("Enter");
@@ -346,6 +355,7 @@ const verifyInstalledR = async function(page, timeoutMs) {
     await waitForConsoleReady(page, timeoutMs);
     console.log("Verified rendered prompt reply");
     await clearConsoleForParity(page, timeoutMs);
+    return pid.jsonValue();
 };
 
 
@@ -393,7 +403,7 @@ const runNative = async function(options, report, temporaryRoot) {
         report.native.pageUrl = page.url();
         report.native.launchDirectory = temporaryRoot;
         if (process.env.DIALOGFORGE_EXPECT_R_VERSION) {
-            await verifyInstalledR(page, options.timeoutMs);
+            report.native.initialPid = await verifyInstalledR(page, options.timeoutMs);
         }
         await runConsoleCommandParity(page, {
             cases: options.cases,
@@ -407,8 +417,12 @@ const runNative = async function(options, report, temporaryRoot) {
                     const { runConsoleCommand } = require("../tests/support/console-interactions");
                     await runConsoleCommand(page,
                         'if (identical(.df_console_pid, Sys.getpid())) cat("Recovered", Sys.getpid())');
-                    const text = await page.locator("#consoleTerminal").innerText();
-                    assert.match(text, /Recovered [0-9]+/);
+                    const recovered = await page.waitForFunction(() => {
+                        const text = document.querySelector("#consoleTerminal").innerText;
+                        return text.match(/Recovered (\d+)\b/)?.[1];
+                    }, undefined, { timeout: options.timeoutMs });
+                    report.native.recoveredPid = await recovered.jsonValue();
+                    assert.equal(report.native.recoveredPid, report.native.initialPid);
                     console.log("Verified same PID after error and Stop");
                 }
             }
