@@ -42,9 +42,13 @@ if [[ "$stage" == original ]]; then
 fi
 shasum -a 256 -c "$out/hashes"
 
+# Include transitive native dependencies in a fresh library for each R.
+export R_LIBS_USER="$RUNNER_TEMP/packages-$stage"
+mkdir -p "$R_LIBS_USER"
 Rscript --vanilla -e '
     packages <- c("later", "jsonlite", "digest", "cli", "rlang", "askpass", "admisc", "declared", "venn", "QCA")
-    install.packages(packages, repos = "https://cloud.r-project.org", Ncpus = 3)
+    type <- if (Sys.info()[["sysname"]] == "Darwin") "binary" else "source"
+    install.packages(packages, type = type, repos = "https://cloud.r-project.org", Ncpus = 3)
     stopifnot(all(vapply(packages, requireNamespace, logical(1), quietly = TRUE)))'
 export DIALOGFORGE_EXPECT_R_HOME="$(R RHOME)"
 export DIALOGFORGE_R_BINARY="$DIALOGFORGE_EXPECT_R_HOME/bin/R"
