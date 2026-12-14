@@ -5,6 +5,10 @@ on:
   pull_request:
   workflow_dispatch:
     inputs:
+      unix_products:
+        description: Exercise the same DMG or AppImage before and after upgrading R
+        type: boolean
+        default: false
       intel_only:
         description: Exercise installed R on Intel macOS only
         type: boolean
@@ -27,7 +31,7 @@ permissions:
 
 jobs:
   console-command-parity:
-    if: ${{ !inputs.intel_only && !inputs.windows_only && !inputs.windows_products && !inputs.windows_probes }}
+    if: ${{ !inputs.unix_products && !inputs.intel_only && !inputs.windows_only && !inputs.windows_products && !inputs.windows_probes }}
     name: Console command parity (R ${{ matrix.r }} and WebR)
     strategy:
       fail-fast: false
@@ -75,7 +79,7 @@ jobs:
 
   installed-r:
     name: Installed R ${{ matrix.r }} on ${{ matrix.os }}
-    if: github.event_name == 'workflow_dispatch' && !inputs.windows_products && !inputs.windows_probes
+    if: github.event_name == 'workflow_dispatch' && !inputs.unix_products && !inputs.windows_products && !inputs.windows_probes
     strategy:
       fail-fast: false
       matrix:
@@ -98,18 +102,7 @@ jobs:
         env:
           SELECTED_R: ${{ matrix.r }}
         run: |
-          version="$SELECTED_R"
-          if [[ "$version" == release ]]; then
-            version=$(curl --retry 3 -fsSL https://api.r-hub.io/rversions/r-release | jq -r .version)
-          fi
-          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          curl --retry 3 -fsSL "https://cran.r-project.org/bin/macosx/big-sur-x86_64/base/R-$version-x86_64.pkg" -o "$RUNNER_TEMP/R.pkg"
-          pkgutil --check-signature "$RUNNER_TEMP/R.pkg"
-          sudo installer -pkg "$RUNNER_TEMP/R.pkg" -target /
-          echo "/Library/Frameworks/R.framework/Resources/bin" >> "$GITHUB_PATH"
-          echo "R_LIBS_USER=$RUNNER_TEMP/library" >> "$GITHUB_ENV"
-          mkdir -p "$RUNNER_TEMP/library"
-          /Library/Frameworks/R.framework/Resources/bin/Rscript --vanilla -e "stopifnot(as.character(getRversion()) == '$version')"
+          bash scripts/install-intel-ci-r.sh "$SELECTED_R"
       - uses: r-lib/actions/setup-r@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05
         if: matrix.os != 'macos-15-intel'
         with:
@@ -245,3 +238,60 @@ jobs:
       - run: node scripts/build-desktop.js
       - run: node scripts/check-r-console-adapters.js
       - run: node scripts/check-windows-console-read.js
+
+  unix-products:
+    if: inputs.unix_products
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15, macos-15-intel]
+        product: [DialogR, DialogQCA]
+        include:
+          - product: DialogQCA
+            revision: 0d65aeda4231752acab5212cbf4696413303c225
+          - product: DialogR
+            revision: b796362043b0b91dcb088243bac27747b245f8dd
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v5
+        with:
+          repository: RODA/${{ matrix.product }}
+          ref: ${{ matrix.revision }}
+          path: external-product
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Install Linux display and build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb libgtk-3-0 libnss3 libasound2t64 libcurl4-openssl-dev libssl-dev libxml2-dev
+      - if: matrix.os == 'macos-15-intel'
+        run: bash scripts/install-intel-ci-r.sh 4.5.3
+      - uses: r-lib/actions/setup-r@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05
+        if: matrix.os != 'macos-15-intel'
+        with:
+          r-version: '4.5.3'
+          use-public-rspm: false
+      - name: Test packaged application with R 4.5.3
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: bash scripts/check-unix-packaged-console.sh "${{ matrix.product }}" original
+      - if: matrix.os == 'macos-15-intel'
+        run: bash scripts/install-intel-ci-r.sh 4.6.2
+      - uses: r-lib/actions/setup-r@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05
+        if: matrix.os != 'macos-15-intel'
+        with:
+          r-version: '4.6.2'
+          use-public-rspm: false
+      - name: Test packaged application with R 4.6.2
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: bash scripts/check-unix-packaged-console.sh "${{ matrix.product }}" upgrade
