@@ -5,6 +5,10 @@ on:
   pull_request:
   workflow_dispatch:
     inputs:
+      windows_probes:
+        description: Probe additional Windows R versions with the supplied host and adapter
+        type: boolean
+        default: false
       windows_products:
         description: Verify unchanged local Windows installers without publishing
         type: boolean
@@ -19,7 +23,7 @@ permissions:
 
 jobs:
   console-command-parity:
-    if: ${{ !inputs.windows_only && !inputs.windows_products }}
+    if: ${{ !inputs.windows_only && !inputs.windows_products && !inputs.windows_probes }}
     name: Console command parity (R ${{ matrix.r }} and WebR)
     strategy:
       fail-fast: false
@@ -67,7 +71,7 @@ jobs:
 
   installed-r:
     name: Installed R ${{ matrix.r }} on ${{ matrix.os }}
-    if: github.event_name == 'workflow_dispatch' && !inputs.windows_products
+    if: github.event_name == 'workflow_dispatch' && !inputs.windows_products && !inputs.windows_probes
     strategy:
       fail-fast: false
       matrix:
@@ -193,3 +197,33 @@ jobs:
         with:
           name: installed-${{ matrix.product }}
           path: artifacts/console-command-parity/
+
+  windows-probes:
+    if: inputs.windows_probes
+    runs-on: windows-2025
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        r: ['4.5.0', '4.6.0', 'devel']
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - uses: r-lib/actions/setup-r@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05
+        with:
+          r-version: ${{ matrix.r }}
+          use-public-rspm: false
+      - shell: Rscript {0}
+        run: |
+          print(R.version)
+          cat("DIALOGFORGE_R_BINARY=", file.path(R.home("bin"), "Rterm.exe"), "\n",
+              file = Sys.getenv("GITHUB_ENV"), append = TRUE, sep = "")
+      - run: npm ci
+      - run: node scripts/build-desktop.js
+      - run: node scripts/check-r-console-adapters.js
+      - run: node scripts/check-windows-console-read.js
