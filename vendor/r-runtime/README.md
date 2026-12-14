@@ -24,10 +24,8 @@ headers in the user's installation. The connection interface and graphics
 callback layouts remain native dependencies. The reviewed baseline uses
 connection API 1 and graphics engines 16 and 17. A new interface needs review.
 
-For a maintainer rebuild, run the following for each target listed in
-`adapters/manifest.json`. Use the R 4.5.3 include tree and the target's
-Rconfig.h. Linux builds run on the target architecture. The Windows UCRT
-cross-build also needs `R_DLL` pointing to the x64 R.dll or import library.
+For a maintainer rebuild of a Unix adapter, use the R 4.5.3 include tree
+and the target's Rconfig.h. Linux builds run on the target architecture.
 
 ```sh
 R_INCLUDE="$baseline" R_CONFIG="$config" sh scripts/build-r-console-adapter.sh "$target" "$stage/$target"
@@ -49,24 +47,27 @@ provenance. Its exact-version check is outside the new launch path. The host
 receipt in `hosts/windows.json` covers the executable, bridge declaration,
 resource, manifest and host source. Staging and signing check it separately.
 
-To reproduce the unsigned x64 UCRT executable from the repository root, use the
-toolchain recorded in the host receipt and set `R_INCLUDE` to the Windows R
-include directory. Keep the output filename because the PE export table contains
-it. Build into a fresh temporary directory and compare the SHA256 with the receipt.
+To reproduce both unsigned Windows x64 binaries on the maintainer Mac,
+run this command from the DialogForge checkout.
 
 ```sh
-sources=src/runtime/providers/r/native/dialogforgeruntime/src
-output=$(mktemp -d)
-x86_64-w64-mingw32-windres -I "$sources" -i "$sources/windows-console-host.rc" -o "$output/resource.o"
-x86_64-w64-mingw32-gcc -mcrtdll=ucrt -s -O2 -Wall -I"$R_INCLUDE" \
-    -Wl,--stack,10485760,--no-insert-timestamp -o "$output/dialogforge-r-host.exe" \
-    src/runtime/providers/r/native/windows/host.c "$output/resource.o"
-x86_64-w64-mingw32-objdump -p "$output/dialogforge-r-host.exe" | grep 'DLL Name'
-shasum -a 256 "$output/dialogforge-r-host.exe"
+"$HOME/Lucru/_WindowsBuild/bin/build-r-console" "$PWD"
 ```
 
-Only Windows system and UCRT imports are expected. The ordinary product build
-never compiles this executable or downloads a replacement.
+Without the checkout argument the command verifies the workspace's pinned
+DialogForge engine. It invokes `scripts/build-windows-r-console.sh` through
+`windows-env`, using LLVM-MinGW 20261202 UCRT (Clang 23.1.7), its resource
+compiler and its PE inspection tools. The command checks SDK hashes,
+imports and bridge exports, then compares both results with the supplied
+binaries. It leaves the candidate in a separate directory for review.
+No Homebrew cross-compiler is required.
+
+The Windows SDK inputs under `build/windows-release/r-console` are the 4.5.3
+adapter headers with Windows Rconfig.h, 4.6.1 host headers and an LLVM
+import library generated from x64 R.dll. These build inputs do not select
+the user's runtime. The host imports only system and UCRT functions.
+The adapter imports R.dll from the selected process. Product builds stage
+the verified artifacts without compiling them or downloading replacements.
 
 The old `native/` packages, workflow and import commands remain available
 for historical comparisons. Desktop builds neither stage nor consult them.
