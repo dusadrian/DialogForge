@@ -488,6 +488,17 @@ const main = async function() {
     assert.throws(() => invalidStorage.append(1, header));
     await assert.rejects(invalidStorage.transport.inspect());
 
+    // The poll has observed the old size, but has not yet read its bytes.
+    const racing = fixture();
+    racing.append(frame(1, 1, "before"));
+    const earlyPoll = racing.reader.poll();
+    racing.append(frame(2, 2, "error"), frame(3, 0));
+    const completion = racing.reader.finishProducer(receipt);
+    await earlyPoll;
+    assert.equal((await completion).status, "accepted");
+    assert.deepEqual(racing.chunks.map(chunk => chunk.sequence), [1, 2]);
+    assert.deepEqual(racing.released, ["fixture"]);
+
     const ordinary = fixture();
     ordinary.append(frame(1, 1, "early\n"));
     await ordinary.reader.poll();

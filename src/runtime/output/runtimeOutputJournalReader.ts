@@ -279,6 +279,11 @@ export const createRuntimeOutputJournalReader = function(
             await closeTransport();
             return snapshot();
         }
+        // A poll started before the receipt can only drain the size it saw
+        // then. Inspect again after it settles, even if it read to that EOF.
+        if (inFlight) {
+            await inFlight;
+        }
         let result = await poll();
         while (result.hasUnreadBytes && ownsPublication()) {
             result = await poll();
